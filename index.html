@@ -226,30 +226,20 @@
 
       <!-- Menu Lưu / Xuất / Nhập -->
       <div class="relative">
-        <button onclick="toggleFileMenu()" class="flex items-center gap-1 px-2.5 py-1.5 text-sm font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg cursor-pointer">
+        <button id="btn-file-menu" onclick="toggleFileMenu(event)" class="flex items-center gap-1 px-2.5 py-1.5 text-sm font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
           <span>Lưu / Xuất</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></svg>
         </button>
-
-        <div id="file-dropdown" class="hidden absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50">
-          <button onclick="exportPNG(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
-            <span>🖼️ Xuất ảnh PNG chất lượng cao</span>
-          </button>
-          <button onclick="exportJSON(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
-            <span>💾 Tải file dự án (.json)</span>
-          </button>
-          <button onclick="document.getElementById('import-json-input').click(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
-            <span>📂 Mở file dự án (.json)</span>
-          </button>
-          <hr class="my-1 border-slate-100">
-          <button onclick="confirmClearBoard(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-2 cursor-pointer">
-            <span>🗑️ Xóa trắng toàn bộ bảng</span>
-          </button>
-        </div>
         <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importJSON(event)">
       </div>
+
+      <!-- Nút mở nhanh Tủ bài giảng đã lưu -->
+      <button onclick="openSavedLessonsModal()" title="Mở Tủ bài giảng đã lưu trên trình duyệt" class="flex items-center gap-1 px-2.5 py-1.5 text-sm font-bold text-blue-950 bg-blue-100 hover:bg-blue-200 border border-blue-300 rounded-lg cursor-pointer">
+        <span>📚 Tủ bài (<span id="saved-count-badge">0</span>)</span>
+      </button>
 
       <!-- Chế độ Trình chiếu & Toàn màn hình -->
       <button onclick="togglePresentationMode()" title="Ẩn thanh công cụ để trình chiếu giảng dạy" class="flex items-center gap-1 px-2.5 py-1.5 text-sm font-bold text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg cursor-pointer">
@@ -266,6 +256,30 @@
       </button>
     </div>
   </header>
+
+  <!-- MENU THẢ XUỐNG LƯU / XUẤT (ĐẶT NGOÀI HEADER ĐỂ KHÔNG BỊ CẮT BỞI OVERFLOW) -->
+  <div id="file-dropdown" class="hidden fixed top-14 right-4 w-64 bg-white border border-slate-200 rounded-xl shadow-2xl py-1.5 z-50">
+    <button onclick="saveCurrentLessonToLibrary(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold text-blue-900 hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
+      <span>📌 Lưu bảng vào Tủ bài giảng</span>
+    </button>
+    <button onclick="openSavedLessonsModal(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold text-indigo-900 hover:bg-indigo-50 flex items-center gap-2 cursor-pointer">
+      <span>📚 Mở Tủ bài giảng đã lưu</span>
+    </button>
+    <hr class="my-1 border-slate-100">
+    <button onclick="exportPNG(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
+      <span>🖼️ Xuất ảnh PNG chất lượng cao</span>
+    </button>
+    <button onclick="exportJSON(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
+      <span>💾 Tải file dự án (.json)</span>
+    </button>
+    <button onclick="document.getElementById('import-json-input').click(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
+      <span>📂 Mở file dự án (.json)</span>
+    </button>
+    <hr class="my-1 border-slate-100">
+    <button onclick="confirmClearBoard(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-2 cursor-pointer">
+      <span>🗑️ Xóa trắng toàn bộ bảng</span>
+    </button>
+  </div>
 
   <!-- BẢNG CHỌN HÌNH DẠNG KHỐI (SHAPE PICKER POPOVER) -->
   <div id="shape-picker-popover" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-40 bg-white border border-slate-200 rounded-2xl shadow-2xl p-3 w-[92vw] max-w-xl">
@@ -1005,6 +1019,28 @@
     </div>
   </div>
 
+  <!-- MODAL TỦ BÀI GIẢNG ĐÃ LƯU (SAVED LESSONS LIBRARY MODAL) -->
+  <div id="saved-lessons-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+        <div>
+          <h2 class="text-xl font-bold text-blue-950">Tủ Bài Giảng Đã Lưu Trên Trình Duyệt</h2>
+          <p class="text-sm text-slate-600">Mở lại các bảng sơ đồ tư duy đã soạn để tiếp tục chỉnh sửa hoặc trình chiếu trên lớp</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="saveCurrentLessonToLibrary(); renderSavedLessonsList();" class="px-3 py-1.5 text-xs font-bold text-white bg-blue-800 hover:bg-blue-900 rounded-lg cursor-pointer">
+            + Lưu bảng hiện tại
+          </button>
+          <button onclick="closeSavedLessonsModal()" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center font-bold text-lg cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <div id="saved-lessons-list" class="p-5 overflow-y-auto space-y-3 flex-1">
+        <!-- Danh sách các bài đã lưu sẽ được render bằng JS -->
+      </div>
+    </div>
+  </div>
+
   <!-- THÔNG BÁO NHANH (TOAST MESSAGE) -->
   <div id="toast-box" class="fixed bottom-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2 rounded-full shadow-lg text-sm font-bold transition-opacity hidden">Đã nhân bản khối nội dung</div>
 
@@ -1013,8 +1049,10 @@
        1. TRẠNG THÁI ỨNG DỤNG & LỊCH SỬ HOÀN TÁC (STATE & HISTORY)
        ========================================================================= */
     const STORAGE_KEY = 'teacher_mindmap_lesson_v2';
+    const SAVED_LESSONS_KEY = 'teacher_mindmap_saved_library_v1';
 
     let state = {
+      lessonId: null,
       title: 'Bài giảng: Sơ đồ tư duy kiến thức trọng tâm',
       gridStyle: 'dots',
       customBgImage: '',
@@ -1066,6 +1104,87 @@
     let historyIndex = -1;
 
     /* =========================================================================
+       TIỆN ÍCH CƠ BẢN & LỊCH SỬ HOÀN TÁC
+       ========================================================================= */
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function createNodeObject(opts = {}) {
+      return {
+        id: opts.id || generateId('node'),
+        x: opts.x ?? 400,
+        y: opts.y ?? 250,
+        width: opts.width ?? 180,
+        height: opts.height ?? 70,
+        shape: opts.shape || 'rounded',
+        text: opts.text ?? 'Nội dung mới',
+        fontSize: opts.fontSize ?? 17,
+        bold: opts.bold ?? false,
+        italic: opts.italic ?? false,
+        underline: opts.underline ?? false,
+        align: opts.align || 'center',
+        bgColor: opts.bgColor || '#ffffff',
+        textColor: opts.textColor || '#1e293b',
+        borderColor: opts.borderColor || '#2563eb',
+        borderWidth: opts.borderWidth ?? 2,
+        borderStyle: opts.borderStyle || 'solid',
+        zIndex: opts.zIndex ?? 1,
+        collapsed: !!opts.collapsed
+      };
+    }
+
+    function pushHistory() {
+      const snapshot = JSON.stringify({
+        nodes: state.nodes,
+        connectors: state.connectors,
+        drawings: state.drawings
+      });
+      if (historyIndex >= 0 && historyStack[historyIndex] === snapshot) {
+        saveToLocalStorage();
+        return;
+      }
+      historyStack = historyStack.slice(0, historyIndex + 1);
+      historyStack.push(snapshot);
+      if (historyStack.length > 50) historyStack.shift();
+      historyIndex = historyStack.length - 1;
+      updateUndoRedoButtons();
+      saveToLocalStorage();
+    }
+
+    function undo() {
+      if (historyIndex <= 0) return;
+      historyIndex--;
+      restoreFromHistory();
+    }
+
+    function redo() {
+      if (historyIndex >= historyStack.length - 1) return;
+      historyIndex++;
+      restoreFromHistory();
+    }
+
+    function restoreFromHistory() {
+      const data = JSON.parse(historyStack[historyIndex]);
+      state.nodes = data.nodes;
+      state.connectors = data.connectors;
+      state.drawings = data.drawings;
+      selectedItem = null;
+      editingNodeId = null;
+      renderAll();
+      updateInspector();
+      updateUndoRedoButtons();
+      saveToLocalStorage();
+    }
+
+    function updateUndoRedoButtons() {
+      const btnUndo = document.getElementById('btn-undo');
+      const btnRedo = document.getElementById('btn-redo');
+      if (btnUndo) btnUndo.disabled = historyIndex <= 0;
+      if (btnRedo) btnRedo.disabled = historyIndex >= historyStack.length - 1;
+    }
+
+    /* =========================================================================
        2. KHỞI TẠO & LƯU TRỮ TỰ ĐỘNG (INIT & AUTO-SAVE)
        ========================================================================= */
     window.onload = function () {
@@ -1093,6 +1212,7 @@
 
       pushHistory();
       renderAll();
+      updateSavedCountBadge();
       setTimeout(fitToScreen, 60);
       setupEventListeners();
     };
@@ -1106,72 +1226,154 @@
       }
     }
 
-    function changeBranchAnimation(animStyle) {
-      state.branchAnimation = animStyle;
-      saveToLocalStorage();
-      const names = {
-        scale: 'Thu phóng mượt',
-        slide: 'Trượt từ khối cha',
-        elastic: 'Đàn hồi bật nảy',
-        flip: 'Lật mở 3D',
-        none: 'Tức thì'
-      };
-      showToast(`Đã chọn hiệu ứng đóng/mở nhánh: ${names[animStyle] || animStyle}`);
+    /* =========================================================================
+       QUẢN LÝ TỦ BÀI GIẢNG ĐÃ LƯU (SAVED LESSONS LIBRARY)
+       ========================================================================= */
+    function getSavedLessons() {
+      try {
+        const raw = localStorage.getItem(SAVED_LESSONS_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
     }
 
-    function pushHistory() {
-      const snapshot = JSON.stringify({
-        nodes: state.nodes,
-        connectors: state.connectors,
-        drawings: state.drawings
+    function updateSavedCountBadge() {
+      const badge = document.getElementById('saved-count-badge');
+      if (badge) badge.textContent = getSavedLessons().length;
+    }
+
+    function saveCurrentLessonToLibrary() {
+      state.title = document.getElementById('lesson-title').value.trim() || 'Bài giảng chưa đặt tên';
+      const list = getSavedLessons();
+      const nowStr = new Date().toLocaleString('vi-VN', {
+        hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric'
       });
-      if (historyIndex >= 0 && historyStack[historyIndex] === snapshot) return;
-      historyStack = historyStack.slice(0, historyIndex + 1);
-      historyStack.push(snapshot);
-      if (historyStack.length > 40) historyStack.shift();
-      historyIndex = historyStack.length - 1;
-      updateHistoryButtons();
-      saveToLocalStorage();
+
+      if (!state.lessonId) {
+        state.lessonId = generateId('lesson');
+      }
+
+      const record = {
+        lessonId: state.lessonId,
+        title: state.title,
+        updatedAt: nowStr,
+        nodeCount: state.nodes.length,
+        data: JSON.parse(JSON.stringify(state))
+      };
+
+      const existingIdx = list.findIndex(item => item.lessonId === state.lessonId);
+      if (existingIdx >= 0) {
+        list[existingIdx] = record;
+      } else {
+        list.unshift(record);
+      }
+
+      try {
+        localStorage.setItem(SAVED_LESSONS_KEY, JSON.stringify(list));
+        saveToLocalStorage();
+        updateSavedCountBadge();
+        showToast(`Đã lưu "${state.title}" vào Tủ bài giảng!`);
+      } catch (e) {
+        showToast('Bộ nhớ trình duyệt đầy (hãy giảm dung lượng ảnh nền hoặc tải file .json)');
+      }
     }
 
-    function undo() {
-      if (historyIndex <= 0) return;
-      historyIndex--;
-      const data = JSON.parse(historyStack[historyIndex]);
-      state.nodes = data.nodes;
-      state.connectors = data.connectors;
-      state.drawings = data.drawings;
+    function openSavedLessonsModal() {
+      updateSavedCountBadge();
+      renderSavedLessonsList();
+      document.getElementById('saved-lessons-modal').classList.remove('hidden');
+    }
+
+    function closeSavedLessonsModal() {
+      document.getElementById('saved-lessons-modal').classList.add('hidden');
+    }
+
+    function renderSavedLessonsList() {
+      const container = document.getElementById('saved-lessons-list');
+      const list = getSavedLessons();
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 text-slate-500 border-2 border-dashed border-slate-200 rounded-xl">
+            <p class="text-base font-bold text-slate-700 mb-1">Chưa có bài giảng nào được lưu trong tủ</p>
+            <p class="text-xs">Bấm nút <b>"+ Lưu bảng hiện tại"</b> ở góc trên để lưu bài soạn này lại.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(item => {
+        const isCurrent = state.lessonId === item.lessonId;
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border ${isCurrent ? 'border-blue-600 bg-blue-50/70' : 'border-slate-200 bg-white hover:border-blue-400'} transition">
+            <div>
+              <div class="flex items-center gap-2">
+                <h4 class="font-bold text-base text-slate-900">${escapeHtml(item.title)}</h4>
+                ${isCurrent ? '<span class="px-2 py-0.5 text-xs font-bold bg-blue-800 text-white rounded-full">Đang mở</span>' : ''}
+              </div>
+              <p class="text-xs text-slate-500 mt-1">
+                Cập nhật: <b>${item.updatedAt}</b> • Số lượng khối: <b>${item.nodeCount}</b>
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="loadSavedLesson('${item.lessonId}')" class="px-3 py-1.5 text-xs font-bold text-white bg-blue-800 hover:bg-blue-900 rounded-lg cursor-pointer">
+                Mở &amp; Sửa
+              </button>
+              <button onclick="deleteSavedLesson('${item.lessonId}')" title="Xóa khỏi tủ" class="px-2.5 py-1.5 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg cursor-pointer">
+                Xóa
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadSavedLesson(lessonId) {
+      const list = getSavedLessons();
+      const found = list.find(item => item.lessonId === lessonId);
+      if (!found || !found.data) return;
+
+      state = JSON.parse(JSON.stringify(found.data));
+      document.getElementById('lesson-title').value = state.title || 'Bài giảng đã lưu';
+      document.getElementById('branch-anim-selector').value = state.branchAnimation || 'scale';
+      document.getElementById('btn-clear-bg-image').classList.toggle('hidden', !state.customBgImage);
+      changeGridStyle(state.gridStyle || 'dots', false);
       selectedItem = null;
+      editingNodeId = null;
+
+      historyStack = [];
+      historyIndex = -1;
+      pushHistory();
       renderAll();
       updateInspector();
-      updateHistoryButtons();
-      saveToLocalStorage();
+      closeSavedLessonsModal();
+      setTimeout(fitToScreen, 50);
+      showToast(`Đã mở bài giảng: ${state.title}`);
     }
 
-    function redo() {
-      if (historyIndex >= historyStack.length - 1) return;
-      historyIndex++;
-      const data = JSON.parse(historyStack[historyIndex]);
-      state.nodes = data.nodes;
-      state.connectors = data.connectors;
-      state.drawings = data.drawings;
-      selectedItem = null;
-      renderAll();
-      updateInspector();
-      updateHistoryButtons();
-      saveToLocalStorage();
+    function deleteSavedLesson(lessonId) {
+      openConfirmDialog('Xóa bài giảng khỏi tủ?', 'Bài soạn này sẽ bị xóa khỏi danh sách lưu trên trình duyệt.', () => {
+        const list = getSavedLessons().filter(item => item.lessonId !== lessonId);
+        localStorage.setItem(SAVED_LESSONS_KEY, JSON.stringify(list));
+        if (state.lessonId === lessonId) state.lessonId = null;
+        updateSavedCountBadge();
+        renderSavedLessonsList();
+        showToast('Đã xóa bài giảng khỏi tủ');
+      });
     }
 
-    function updateHistoryButtons() {
-      document.getElementById('btn-undo').disabled = historyIndex <= 0;
-      document.getElementById('btn-redo').disabled = historyIndex >= historyStack.length - 1;
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
     /* =========================================================================
-       3. HỆ TỌA ĐỘ PAN & ZOOM (VIEWPORT TRANSFORMATIONS)
+       3. ĐIỀU HƯỚNG BẢNG VÔ TẬN (PAN, ZOOM, FIT TO SCREEN & NỀN BẢNG)
        ========================================================================= */
     function screenToWorld(clientX, clientY) {
-      const rect = document.getElementById('viewport').getBoundingClientRect();
+      const vp = document.getElementById('viewport');
+      const rect = vp.getBoundingClientRect();
       return {
         x: (clientX - rect.left - view.x) / view.scale,
         y: (clientY - rect.top - view.y) / view.scale
@@ -1180,53 +1382,58 @@
 
     function updateWorldTransform() {
       const world = document.getElementById('world');
+      const vp = document.getElementById('viewport');
       world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
 
-      // Cập nhật tỷ lệ lưới nền đồng bộ với mức zoom (nếu không dùng ảnh nền tùy chỉnh)
-      const vp = document.getElementById('viewport');
-      if (state.gridStyle === 'image' && state.customBgImage) {
-        vp.style.backgroundSize = 'cover';
-        vp.style.backgroundPosition = 'center center';
-      } else {
-        const gridSize = Math.max(8, 24 * view.scale);
+      const gridSize = 24 * view.scale;
+      if (state.gridStyle !== 'image') {
         vp.style.backgroundSize = `${gridSize}px ${gridSize}px`;
         vp.style.backgroundPosition = `${view.x}px ${view.y}px`;
       }
 
       const pct = Math.round(view.scale * 100);
-      document.getElementById('zoom-label').textContent = `${pct}%`;
-      document.getElementById('zoom-slider').value = Math.min(250, Math.max(25, pct));
+      const label = document.getElementById('zoom-label');
+      const slider = document.getElementById('zoom-slider');
+      if (label) label.textContent = `${pct}%`;
+      if (slider) slider.value = Math.min(250, Math.max(25, pct));
     }
 
     function zoomAtPoint(newScale, clientX, clientY) {
-      newScale = Math.min(3.0, Math.max(0.2, newScale));
-      const rect = document.getElementById('viewport').getBoundingClientRect();
+      const clamped = Math.min(3, Math.max(0.2, newScale));
+      const vp = document.getElementById('viewport');
+      const rect = vp.getBoundingClientRect();
       const mouseX = clientX - rect.left;
       const mouseY = clientY - rect.top;
 
       const worldX = (mouseX - view.x) / view.scale;
       const worldY = (mouseY - view.y) / view.scale;
 
-      view.scale = newScale;
+      view.scale = clamped;
       view.x = mouseX - worldX * view.scale;
       view.y = mouseY - worldY * view.scale;
       updateWorldTransform();
     }
 
     function zoomBy(delta) {
-      const rect = document.getElementById('viewport').getBoundingClientRect();
+      const vp = document.getElementById('viewport');
+      const rect = vp.getBoundingClientRect();
       zoomAtPoint(view.scale + delta, rect.left + rect.width / 2, rect.top + rect.height / 2);
     }
 
     function setZoomPercent(pct) {
-      const rect = document.getElementById('viewport').getBoundingClientRect();
+      const vp = document.getElementById('viewport');
+      const rect = vp.getBoundingClientRect();
       zoomAtPoint(parseFloat(pct) / 100, rect.left + rect.width / 2, rect.top + rect.height / 2);
     }
 
     function fitToScreen() {
-      const vp = document.getElementById('viewport').getBoundingClientRect();
+      const vp = document.getElementById('viewport');
+      if (!vp) return;
+      const rect = vp.getBoundingClientRect();
       if (state.nodes.length === 0) {
-        view = { x: vp.width / 2 - 400, y: vp.height / 2 - 250, scale: 1 };
+        view.scale = 1;
+        view.x = rect.width / 2 - 550;
+        view.y = rect.height / 2 - 300;
         updateWorldTransform();
         return;
       }
@@ -1241,82 +1448,37 @@
 
       const contentW = Math.max(200, maxX - minX);
       const contentH = Math.max(150, maxY - minY);
-      const padding = 90;
+      const pad = 90;
+      const scaleX = (rect.width - pad * 2) / contentW;
+      const scaleY = (rect.height - pad * 2) / contentH;
+      view.scale = Math.min(1.25, Math.max(0.3, Math.min(scaleX, scaleY)));
 
-      const scaleX = (vp.width - padding * 2) / contentW;
-      const scaleY = (vp.height - padding * 2) / contentH;
-      const targetScale = Math.min(1.15, Math.max(0.3, Math.min(scaleX, scaleY)));
-
-      view.scale = targetScale;
-      view.x = (vp.width - contentW * targetScale) / 2 - minX * targetScale;
-      view.y = (vp.height - contentH * targetScale) / 2 - minY * targetScale;
+      const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+      view.x = rect.width / 2 - centerX * view.scale;
+      view.y = rect.height / 2 - centerY * view.scale;
       updateWorldTransform();
     }
 
-    /* =========================================================================
-       4. QUẢN LÝ CÔNG CỤ & GIAO DIỆN (TOOLS & UI)
-       ========================================================================= */
-    function setTool(tool) {
-      activeTool = tool;
-      connectingFrom = null;
-
-      document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
-      const activeBtn = document.getElementById(`tool-${tool}`);
-      if (activeBtn) activeBtn.classList.add('active');
-
-      const vp = document.getElementById('viewport');
-      vp.classList.remove('connect-mode');
-
-      if (tool === 'pan') {
-        vp.style.cursor = 'grab';
-      } else if (tool === 'pen' || tool === 'highlighter') {
-        vp.style.cursor = 'crosshair';
-      } else if (tool === 'eraser') {
-        vp.style.cursor = 'cell';
-      } else if (tool === 'connect') {
-        vp.style.cursor = 'crosshair';
-        vp.classList.add('connect-mode');
-        showToast('Kéo từ chấm xanh trên một khối sang khối khác để nối nhánh');
-      } else {
-        vp.style.cursor = 'default';
-      }
-
-      updateInspector();
-      renderConnectors();
-    }
-
-    function toggleShapePicker(forceState) {
-      const pop = document.getElementById('shape-picker-popover');
-      if (typeof forceState === 'boolean') {
-        pop.classList.toggle('hidden', !forceState);
-      } else {
-        pop.classList.toggle('hidden');
-      }
-    }
-
-    function toggleFileMenu() {
-      document.getElementById('file-dropdown').classList.toggle('hidden');
-    }
-
     function changeGridStyle(style, shouldSave = true) {
-      if (style === 'image' && !state.customBgImage) {
-        document.getElementById('bg-image-input').click();
-        return;
-      }
       state.gridStyle = style;
-      document.getElementById('grid-selector').value = style;
       const vp = document.getElementById('viewport');
       vp.classList.remove('bg-grid-dots', 'bg-grid-lines', 'bg-grid-ruled', 'bg-grid-blank');
+      vp.style.backgroundImage = '';
 
       if (style === 'image' && state.customBgImage) {
         vp.style.backgroundImage = `url("${state.customBgImage}")`;
-        vp.style.backgroundRepeat = 'no-repeat';
         vp.style.backgroundSize = 'cover';
-        vp.style.backgroundPosition = 'center center';
+        vp.style.backgroundPosition = 'center';
       } else {
-        vp.style.backgroundImage = '';
-        vp.style.backgroundRepeat = '';
-        vp.classList.add(`bg-grid-${style}`);
+        const clsMap = {
+          dots: 'bg-grid-dots',
+          lines: 'bg-grid-lines',
+          ruled: 'bg-grid-ruled',
+          blank: 'bg-grid-blank',
+          image: 'bg-grid-dots'
+        };
+        vp.classList.add(clsMap[style] || 'bg-grid-dots');
         updateWorldTransform();
       }
       if (shouldSave) saveToLocalStorage();
@@ -1327,29 +1489,11 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          // Tự động tối ưu kích thước ảnh nền để lưu mượt mà và không làm chậm thao tác zoom/kéo
-          const maxDim = 1920;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            const ratio = Math.min(maxDim / w, maxDim / h);
-            w = Math.round(w * ratio);
-            h = Math.round(h * ratio);
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-
-          state.customBgImage = canvas.toDataURL('image/jpeg', 0.85);
-          document.getElementById('btn-clear-bg-image').classList.remove('hidden');
-          changeGridStyle('image', true);
-          showToast('Đã đặt ảnh làm nền bảng soạn bài');
-        };
-        img.src = e.target.result;
+        state.customBgImage = e.target.result;
+        document.getElementById('grid-selector').value = 'image';
+        document.getElementById('btn-clear-bg-image').classList.remove('hidden');
+        changeGridStyle('image', true);
+        showToast('Đã áp dụng ảnh nền bảng soạn bài');
       };
       reader.readAsDataURL(file);
       event.target.value = '';
@@ -1358,111 +1502,121 @@
     function clearCustomBgImage() {
       state.customBgImage = '';
       document.getElementById('btn-clear-bg-image').classList.add('hidden');
+      document.getElementById('grid-selector').value = 'dots';
       changeGridStyle('dots', true);
-      showToast('Đã gỡ bỏ ảnh nền');
+      showToast('Đã gỡ bỏ ảnh nền tùy chỉnh');
+    }
+
+    /* =========================================================================
+       4. CÔNG CỤ & CHẾ ĐỘ TRÌNH CHIẾU & MENU
+       ========================================================================= */
+    function setTool(tool) {
+      activeTool = tool;
+      document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.getElementById(`tool-${tool}`);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      const vp = document.getElementById('viewport');
+      vp.classList.toggle('connect-mode', tool === 'connect');
+      if (tool === 'pan') vp.style.cursor = 'grab';
+      else if (tool === 'pen' || tool === 'highlighter' || tool === 'connect') vp.style.cursor = 'crosshair';
+      else vp.style.cursor = 'default';
+
+      renderDrawings();
+      updateInspector();
+    }
+
+    function toggleShapePicker(forceState) {
+      const pop = document.getElementById('shape-picker-popover');
+      if (!pop) return;
+      if (typeof forceState === 'boolean') {
+        pop.classList.toggle('hidden', !forceState);
+      } else {
+        pop.classList.toggle('hidden');
+      }
+    }
+
+    function toggleFileMenu(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('file-dropdown');
+      const btn = document.getElementById('btn-file-menu');
+      if (btn && menu.classList.contains('hidden')) {
+        const rect = btn.getBoundingClientRect();
+        menu.style.top = `${rect.bottom + 6}px`;
+        menu.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+      }
+      menu.classList.toggle('hidden');
     }
 
     function togglePresentationMode() {
+      isPresentationMode = !isPresentationMode;
       const toolbar = document.getElementById('top-toolbar');
-      const inspector = document.getElementById('inspector-panel');
-      const hint = document.getElementById('hint-badge');
       const exitBtn = document.getElementById('exit-presentation-btn');
+      const hintBadge = document.getElementById('hint-badge');
       const vp = document.getElementById('viewport');
 
-      isPresentationMode = !isPresentationMode;
+      toolbar.classList.toggle('hidden', isPresentationMode);
+      exitBtn.classList.toggle('hidden', !isPresentationMode);
+      if (hintBadge) hintBadge.classList.toggle('hidden', isPresentationMode);
+
       if (isPresentationMode) {
-        if (editingNodeId) {
-          const activeEditor = document.querySelector(`#dom_${editingNodeId} .node-editor`);
-          if (activeEditor) finishEditingNode(editingNodeId, activeEditor.innerText);
-        }
-        toolbar.classList.add('hidden');
-        inspector.classList.add('hidden');
-        hint.classList.add('hidden');
-        exitBtn.classList.remove('hidden');
         selectedItem = null;
+        editingNodeId = null;
         vp.style.cursor = 'grab';
         renderNodes();
         renderConnectors();
-        showToast('Chế độ Trình chiếu: Kéo chuột tự do để di chuyển, cuộn chuột để Zoom');
       } else {
-        toolbar.classList.remove('hidden');
-        hint.classList.remove('hidden');
-        exitBtn.classList.add('hidden');
-        setTool(activeTool);
+        vp.style.cursor = activeTool === 'pan' ? 'grab' : 'default';
       }
+      updateInspector();
     }
 
     function toggleFullScreen() {
       if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {
-          showToast('Trình duyệt không cho phép tự động toàn màn hình, hãy nhấn F11');
-        });
+        document.documentElement.requestFullscreen?.().catch(() => {});
       } else {
-        document.exitFullscreen();
+        document.exitFullscreen?.().catch(() => {});
       }
     }
 
+    function changeBranchAnimation(anim) {
+      state.branchAnimation = anim;
+      saveToLocalStorage();
+    }
+
     /* =========================================================================
-       5. TẠO & RENDER CÁC KHỐI VĂN BẢN ĐA DẠNG HÌNH KHỐI (NODES)
+       5. KHỐI VĂN BẢN ĐA HÌNH DẠNG & ĐÓNG/MỞ NHÁNH CON (NODES & COLLAPSE)
        ========================================================================= */
-    function generateId(prefix = 'id') {
-      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    }
-
-    function createNodeObject(opts = {}) {
-      return {
-        id: opts.id || generateId('node'),
-        x: opts.x ?? 300,
-        y: opts.y ?? 200,
-        width: opts.width ?? 180,
-        height: opts.height ?? 74,
-        shape: opts.shape || 'rounded', // rounded, rect, pill, oval, diamond, hexagon, cloud, callout, sticky, text
-        text: opts.text ?? 'Nội dung mới',
-        fontSize: opts.fontSize ?? 18,
-        bold: opts.bold ?? false,
-        italic: opts.italic ?? false,
-        underline: opts.underline ?? false,
-        align: opts.align || 'center',
-        bgColor: opts.bgColor || '#ffffff',
-        textColor: opts.textColor || '#1e293b',
-        borderColor: opts.borderColor || '#2563eb',
-        borderWidth: opts.borderWidth ?? 2,
-        borderStyle: opts.borderStyle || 'solid',
-        collapsed: opts.collapsed ?? false,
-        zIndex: opts.zIndex ?? (state.nodes.length + 1)
-      };
-    }
-
-    function addNodeAtCenter(shape) {
+    function addNodeAtCenter(shape = 'rounded') {
       toggleShapePicker(false);
-      const vp = document.getElementById('viewport').getBoundingClientRect();
-      const center = screenToWorld(vp.left + vp.width / 2, vp.top + vp.height / 2);
+      const vp = document.getElementById('viewport');
+      const rect = vp.getBoundingClientRect();
+      const centerWorld = screenToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
 
       const presets = {
-        rounded: { width: 185, height: 72, bgColor: '#dbeafe', borderColor: '#2563eb', text: 'Khối nội dung' },
-        rect: { width: 185, height: 72, bgColor: '#f8fafc', borderColor: '#334155', text: 'Mục kiến thức' },
-        pill: { width: 185, height: 64, bgColor: '#dcfce7', borderColor: '#15803d', text: 'Từ khóa chính' },
-        oval: { width: 190, height: 95, bgColor: '#f3e8ff', borderColor: '#7e22ce', text: 'Chủ đề nhánh' },
-        diamond: { width: 200, height: 110, bgColor: '#fef3c7', borderColor: '#b45309', text: 'Câu hỏi / Trọng tâm' },
-        hexagon: { width: 195, height: 82, bgColor: '#e0e7ff', borderColor: '#4338ca', text: 'Khái niệm' },
-        cloud: { width: 210, height: 105, bgColor: '#e0f2fe', borderColor: '#0369a1', text: 'Ý tưởng thảo luận' },
-        callout: { width: 200, height: 85, bgColor: '#fce7f3', borderColor: '#be185d', text: 'Ghi chú / Ví dụ' },
-        sticky: { width: 185, height: 140, bgColor: '#fef08a', borderColor: '#eab308', text: 'Giấy ghi chú...' },
-        text: { width: 180, height: 50, bgColor: 'transparent', borderColor: 'transparent', text: 'Nhãn chữ tự do', bold: true }
+        rounded: { w: 185, h: 70, bg: '#dbeafe', border: '#2563eb' },
+        rect: { w: 185, h: 70, bg: '#ffffff', border: '#334155' },
+        pill: { w: 190, h: 62, bg: '#dcfce7', border: '#16a34a' },
+        oval: { w: 190, h: 85, bg: '#f3e8ff', border: '#9333ea' },
+        diamond: { w: 195, h: 105, bg: '#fef3c7', border: '#d97706' },
+        hexagon: { w: 195, h: 80, bg: '#e0e7ff', border: '#4338ca' },
+        cloud: { w: 205, h: 95, bg: '#e0f2fe', border: '#0284c7' },
+        callout: { w: 195, h: 80, bg: '#fce7f3', border: '#db2777' },
+        sticky: { w: 185, h: 110, bg: '#fef08a', border: '#eab308' },
+        text: { w: 180, h: 55, bg: 'transparent', border: 'transparent' }
       };
-
       const p = presets[shape] || presets.rounded;
-      const offset = (state.nodes.length % 5) * 18;
+
       const newNode = createNodeObject({
-        x: Math.round(center.x - p.width / 2 + offset),
-        y: Math.round(center.y - p.height / 2 + offset),
-        width: p.width,
-        height: p.height,
-        shape: shape,
-        bgColor: p.bgColor,
-        borderColor: p.borderColor,
-        text: p.text,
-        bold: p.bold || false
+        x: Math.round(centerWorld.x - p.w / 2 + (Math.random() * 40 - 20)),
+        y: Math.round(centerWorld.y - p.h / 2 + (Math.random() * 40 - 20)),
+        width: p.w,
+        height: p.h,
+        shape,
+        bgColor: p.bg,
+        borderColor: p.border,
+        text: 'Nội dung mới',
+        zIndex: state.nodes.length + 1
       });
 
       state.nodes.push(newNode);
@@ -1472,67 +1626,56 @@
     }
 
     function getShapeSVGBackground(node) {
+      if (node.shape === 'text') return '';
       const w = node.width;
       const h = node.height;
       const sw = node.borderWidth || 2;
       const half = sw / 2;
-      const dash = node.borderStyle === 'dashed' ? 'stroke-dasharray="7,5"' : '';
-      const common = `fill="${node.bgColor}" stroke="${node.borderColor}" stroke-width="${sw}" ${dash}`;
+      const dash = node.borderStyle === 'dashed' ? `stroke-dasharray="7,5"` : '';
+      const fill = node.bgColor || '#ffffff';
+      const stroke = node.borderColor || '#2563eb';
 
       switch (node.shape) {
         case 'rect':
-          return `<rect x="${half}" y="${half}" width="${Math.max(1, w - sw)}" height="${Math.max(1, h - sw)}" ${common} />`;
+          return `<rect x="${half}" y="${half}" width="${w - sw}" height="${h - sw}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
         case 'pill':
-          return `<rect x="${half}" y="${half}" width="${Math.max(1, w - sw)}" height="${Math.max(1, h - sw)}" rx="${h / 2}" ${common} />`;
+          return `<rect x="${half}" y="${half}" width="${w - sw}" height="${h - sw}" rx="${(h - sw) / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
         case 'oval':
-          return `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${Math.max(1, (w - sw) / 2)}" ry="${Math.max(1, (h - sw) / 2)}" ${common} />`;
+          return `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${(w - sw) / 2}" ry="${(h - sw) / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
         case 'diamond':
-          return `<polygon points="${w / 2},${half} ${w - half},${h / 2} ${w / 2},${h - half} ${half},${h / 2}" ${common} />`;
+          return `<polygon points="${w / 2},${half} ${w - half},${h / 2} ${w / 2},${h - half} ${half},${h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
         case 'hexagon': {
           const inset = Math.min(28, w * 0.18);
-          return `<polygon points="${inset},${half} ${w - inset},${half} ${w - half},${h / 2} ${w - inset},${h - half} ${inset},${h - half} ${half},${h / 2}" ${common} />`;
+          return `<polygon points="${inset},${half} ${w - inset},${half} ${w - half},${h / 2} ${w - inset},${h - half} ${inset},${h - half} ${half},${h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
         }
         case 'cloud':
-          return `<svg viewBox="0 0 100 60" preserveAspectRatio="none" class="w-full h-full overflow-visible">
-            <path d="M24,50 H76 A16,16 0 0,0 80,19 A21,21 0 0,0 40,14 A17,17 0 0,0 24,50 Z"
-              fill="${node.bgColor}" stroke="${node.borderColor}" stroke-width="2" vector-effect="non-scaling-stroke" ${dash} />
-          </svg>`;
+          return `<path d="M ${w * 0.24} ${h * 0.84} H ${w * 0.76} C ${w * 0.94} ${h * 0.84}, ${w * 0.96} ${h * 0.52}, ${w * 0.80} ${h * 0.44} C ${w * 0.82} ${h * 0.18}, ${w * 0.56} ${h * 0.10}, ${w * 0.44} ${h * 0.26} C ${w * 0.30} ${h * 0.14}, ${w * 0.10} ${h * 0.26}, ${w * 0.16} ${h * 0.48} C ${w * 0.04} ${h * 0.56}, ${w * 0.08} ${h * 0.84}, ${w * 0.24} ${h * 0.84} Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
         case 'callout': {
-          const bodyH = Math.max(24, h - 14);
-          const r = 10;
-          return `<path d="M${r + half},${half} H${w - r - half} Q${w - half},${half} ${w - half},${r + half} V${bodyH - r} Q${w - half},${bodyH} ${w - r - half},${bodyH} H${w * 0.38} L${w * 0.24},${h - half} V${bodyH} H${r + half} Q${half},${bodyH} ${half},${bodyH - r} V${r + half} Q${half},${half} ${r + half},${half} Z" ${common} />`;
+          const bodyH = h - 14;
+          return `<path d="M11,${half} H${w - 11} Q${w - half},${half} ${w - half},11 V${bodyH - 10} Q${w - half},${bodyH} ${w - 11},${bodyH} H${w * 0.38} L${w * 0.24},${h - half} V${bodyH} H11 Q${half},${bodyH} ${half},${bodyH - 10} V11 Q${half},${half} 11,${half} Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
         }
         case 'sticky':
           return `<g>
-            <rect x="${half}" y="${half}" width="${Math.max(1, w - sw)}" height="${Math.max(1, h - sw)}" fill="${node.bgColor}" stroke="${node.borderColor}" stroke-width="1.5" />
+            <rect x="${half}" y="${half}" width="${w - sw}" height="${h - sw}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" />
             <polygon points="${w - 18},${h - half} ${w - half},${h - 18} ${w - 18},${h - 18}" fill="rgba(0,0,0,0.12)" />
           </g>`;
         case 'rounded':
         default:
-          return `<rect x="${half}" y="${half}" width="${Math.max(1, w - sw)}" height="${Math.max(1, h - sw)}" rx="14" ${common} />`;
+          return `<rect x="${half}" y="${half}" width="${w - sw}" height="${h - sw}" rx="14" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
       }
     }
 
-    /* =========================================================================
-       QUẢN LÝ CÂY NHÁNH CON & ĐÓNG / MỞ NHÁNH CÓ HIỆU ỨNG
-       ========================================================================= */
-    function getDirectChildrenIds(nodeId) {
-      return state.connectors
-        .filter(c => c.fromId === nodeId && c.toId !== nodeId)
-        .map(c => c.toId);
-    }
-
-    function getAllDescendantIds(rootId) {
+    function getDescendantNodeIds(rootId) {
       const visited = new Set();
-      const queue = [...getDirectChildrenIds(rootId)];
+      const queue = [rootId];
       while (queue.length > 0) {
         const curr = queue.shift();
-        if (!visited.has(curr) && curr !== rootId) {
-          visited.add(curr);
-          getDirectChildrenIds(curr).forEach(childId => {
-            if (!visited.has(childId)) queue.push(childId);
-          });
-        }
+        state.connectors.forEach(c => {
+          if (c.fromId === curr && !visited.has(c.toId) && c.toId !== rootId) {
+            visited.add(c.toId);
+            queue.push(c.toId);
+          }
+        });
       }
       return Array.from(visited);
     }
@@ -1541,256 +1684,147 @@
       const hidden = new Set();
       state.nodes.forEach(node => {
         if (node.collapsed) {
-          getAllDescendantIds(node.id).forEach(id => hidden.add(id));
+          getDescendantNodeIds(node.id).forEach(id => hidden.add(id));
         }
       });
       return hidden;
     }
 
-    function toggleNodeCollapse(e, nodeId) {
-      if (e) {
-        e.stopPropagation();
-        e.preventDefault();
-      }
-      const parentNode = state.nodes.find(n => n.id === nodeId);
-      if (!parentNode) return;
-
-      const descendants = getAllDescendantIds(nodeId);
-      if (descendants.length === 0) return;
-
+    function toggleBranchCollapse(e, nodeId) {
+      e.stopPropagation();
+      const node = state.nodes.find(n => n.id === nodeId);
+      if (!node) return;
+      const willCollapse = !node.collapsed;
+      const descendants = getDescendantNodeIds(nodeId);
       const anim = state.branchAnimation || 'scale';
-      const willCollapse = !parentNode.collapsed;
 
-      if (willCollapse) {
-        // ĐÓNG NHÁNH: Chạy hiệu ứng thu vào khối cha trước khi ẩn
-        if (anim === 'none') {
-          parentNode.collapsed = true;
-          renderAll();
-          pushHistory();
-          return;
-        }
-
-        const pCenterX = parentNode.x + parentNode.width / 2;
-        const pCenterY = parentNode.y + parentNode.height / 2;
-
-        descendants.forEach(descId => {
-          const domEl = document.getElementById(`dom_${descId}`);
-          const dNode = state.nodes.find(n => n.id === descId);
-          if (!domEl || !dNode) return;
-
-          domEl.style.pointerEvents = 'none';
-          const dx = pCenterX - (dNode.x + dNode.width / 2);
-          const dy = pCenterY - (dNode.y + dNode.height / 2);
-
-          if (anim === 'slide') {
-            domEl.style.transition = 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease';
-            domEl.style.transform = `translate(${dx}px, ${dy}px) scale(0.35)`;
-            domEl.style.opacity = '0';
-          } else if (anim === 'elastic') {
-            domEl.style.transition = 'transform 0.32s cubic-bezier(0.6, -0.28, 0.735, 0.045), opacity 0.25s ease';
-            domEl.style.transform = 'scale(0.1)';
-            domEl.style.opacity = '0';
-          } else if (anim === 'flip') {
-            domEl.style.transition = 'transform 0.32s ease-in, opacity 0.26s ease';
-            domEl.style.transform = 'perspective(600px) rotateY(85deg) scale(0.6)';
-            domEl.style.opacity = '0';
-          } else {
-            // 'scale' mặc định
-            domEl.style.transition = 'transform 0.26s ease-in, opacity 0.22s ease';
-            domEl.style.transform = 'scale(0.35)';
-            domEl.style.opacity = '0';
+      if (willCollapse && anim !== 'none' && descendants.length > 0) {
+        descendants.forEach(id => {
+          const el = document.getElementById(`dom_${id}`);
+          if (el) {
+            el.style.transition = 'transform 0.22s ease, opacity 0.2s ease';
+            el.style.opacity = '0';
+            if (anim === 'slide') {
+              const dx = (node.x - parseFloat(el.style.left || 0)) * 0.35;
+              const dy = (node.y - parseFloat(el.style.top || 0)) * 0.35;
+              el.style.transform = `translate(${dx}px, ${dy}px) scale(0.85)`;
+            } else if (anim === 'flip') {
+              el.style.transform = 'perspective(400px) rotateY(75deg) scale(0.85)';
+            } else {
+              el.style.transform = 'scale(0.65)';
+            }
           }
         });
-
         setTimeout(() => {
-          parentNode.collapsed = true;
-          if (selectedItem && descendants.includes(selectedItem.id)) {
-            selectedItem = { type: 'node', id: parentNode.id };
-            updateInspector();
-          }
+          node.collapsed = true;
           renderAll();
           pushHistory();
-        }, 280);
-      } else {
-        // MỞ NHÁNH: Hiển thị lại các khối con và chạy hiệu ứng bung mở
-        parentNode.collapsed = false;
-        renderAll();
-        pushHistory();
+        }, 200);
+        return;
+      }
 
-        if (anim === 'none') return;
+      node.collapsed = willCollapse;
+      renderAll();
+      pushHistory();
 
-        const pCenterX = parentNode.x + parentNode.width / 2;
-        const pCenterY = parentNode.y + parentNode.height / 2;
-        const stillHidden = getHiddenNodeIdsSet();
-
-        descendants.forEach((descId, idx) => {
-          if (stillHidden.has(descId)) return;
-          const domEl = document.getElementById(`dom_${descId}`);
-          const dNode = state.nodes.find(n => n.id === descId);
-          if (!domEl || !dNode) return;
-
-          const dx = pCenterX - (dNode.x + dNode.width / 2);
-          const dy = pCenterY - (dNode.y + dNode.height / 2);
-          const delay = Math.min(180, idx * 35);
-
-          // Trạng thái ban đầu trước khi bung mở
-          domEl.style.transition = 'none';
-          domEl.style.opacity = '0';
-          if (anim === 'slide') {
-            domEl.style.transform = `translate(${dx}px, ${dy}px) scale(0.35)`;
-          } else if (anim === 'flip') {
-            domEl.style.transform = 'perspective(600px) rotateY(-85deg) scale(0.65)';
-          } else {
-            domEl.style.transform = 'scale(0.25)';
-          }
-
-          // Kích hoạt chuyển động bung ra
-          requestAnimationFrame(() => {
+      if (!willCollapse && anim !== 'none' && descendants.length > 0) {
+        descendants.forEach(id => {
+          const el = document.getElementById(`dom_${id}`);
+          if (el) {
+            el.style.opacity = '0';
+            if (anim === 'slide') {
+              const dx = (node.x - parseFloat(el.style.left || 0)) * 0.35;
+              const dy = (node.y - parseFloat(el.style.top || 0)) * 0.35;
+              el.style.transform = `translate(${dx}px, ${dy}px) scale(0.88)`;
+            } else if (anim === 'flip') {
+              el.style.transform = 'perspective(400px) rotateY(-75deg) scale(0.88)';
+            } else {
+              el.style.transform = 'scale(0.7)';
+            }
             requestAnimationFrame(() => {
-              if (anim === 'elastic') {
-                domEl.style.transition = `transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) ${delay}ms, opacity 0.25s ease ${delay}ms`;
-              } else if (anim === 'slide') {
-                domEl.style.transition = `transform 0.36s cubic-bezier(0.16, 1, 0.3, 1) ${delay}ms, opacity 0.28s ease ${delay}ms`;
-              } else if (anim === 'flip') {
-                domEl.style.transition = `transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) ${delay}ms, opacity 0.25s ease ${delay}ms`;
-              } else {
-                domEl.style.transition = `transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) ${delay}ms, opacity 0.25s ease ${delay}ms`;
-              }
-              domEl.style.transform = 'translate(0px, 0px) scale(1) rotateY(0deg)';
-              domEl.style.opacity = '1';
+              el.style.transition = anim === 'elastic'
+                ? 'transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.22s ease'
+                : 'transform 0.24s ease-out, opacity 0.22s ease';
+              el.style.opacity = '1';
+              el.style.transform = 'none';
             });
-          });
+          }
         });
       }
     }
 
     function renderNodes() {
-      const container = document.getElementById('nodes-layer');
-      container.innerHTML = '';
+      const layer = document.getElementById('nodes-layer');
       const hiddenSet = getHiddenNodeIdsSet();
+      const sortedNodes = [...state.nodes].sort((a, b) => (a.zIndex || 1) - (b.zIndex || 1));
 
-      state.nodes.forEach(node => {
-        if (hiddenSet.has(node.id)) return;
+      layer.innerHTML = sortedNodes.map(node => {
+        if (hiddenSet.has(node.id)) return '';
 
         const isSelected = selectedItem && selectedItem.type === 'node' && selectedItem.id === node.id;
         const isEditing = editingNodeId === node.id;
-        const descendants = getAllDescendantIds(node.id);
+        const descendants = getDescendantNodeIds(node.id);
         const hasChildren = descendants.length > 0;
 
-        const el = document.createElement('div');
-        el.id = `dom_${node.id}`;
-        el.className = `node-wrapper absolute group ${isSelected ? 'selected' : ''} ${isEditing ? 'is-editing' : ''}`;
-        el.style.left = `${node.x}px`;
-        el.style.top = `${node.y}px`;
-        el.style.width = `${node.width}px`;
-        el.style.height = `${node.height}px`;
-        el.style.zIndex = node.zIndex || 1;
-
-        // Nền SVG cho hình khối
-        const svgBg = node.shape !== 'text'
-          ? `<svg class="absolute inset-0 w-full h-full pointer-events-none overflow-visible drop-shadow-xs">${getShapeSVGBackground(node)}</svg>`
-          : '';
-
-        // Vùng đệm chữ bên trong cho các hình đặc biệt (kim cương, đám mây, hội thoại)
-        let innerPadding = '10px 14px';
-        if (node.shape === 'diamond') innerPadding = '18px 28px';
-        if (node.shape === 'cloud') innerPadding = '18px 24px';
-        if (node.shape === 'callout') innerPadding = '8px 14px 20px 14px';
-
-        const textAlignClass = node.align === 'left' ? 'text-left justify-start' : (node.align === 'right' ? 'text-right justify-end' : 'text-center justify-center');
-
-        // Xác định hướng đặt nút đóng/mở nhánh dựa theo hướng của các nhánh con
-        let togglePosClass = '-right-3.5 top-1/2 -translate-y-1/2';
+        // Xác định hướng đặt nút đóng/mở nhánh dựa trên vị trí khối con đầu tiên
+        let btnSideClass = '-right-3.5';
         if (hasChildren) {
-          const childConns = state.connectors.filter(c => c.fromId === node.id);
-          const firstChild = state.nodes.find(n => n.id === childConns[0]?.toId);
-          if (firstChild) {
-            const dx = (firstChild.x + firstChild.width / 2) - (node.x + node.width / 2);
-            const dy = (firstChild.y + firstChild.height / 2) - (node.y + node.height / 2);
-            if (Math.abs(dy) > Math.abs(dx) * 1.15) {
-              togglePosClass = dy >= 0 ? '-bottom-3.5 left-1/2 -translate-x-1/2' : '-top-3.5 left-1/2 -translate-x-1/2';
-            } else {
-              togglePosClass = dx >= 0 ? '-right-3.5 top-1/2 -translate-y-1/2' : '-left-3.5 top-1/2 -translate-y-1/2';
-            }
+          const firstChildConn = state.connectors.find(c => c.fromId === node.id);
+          const firstChild = firstChildConn ? state.nodes.find(n => n.id === firstChildConn.toId) : null;
+          if (firstChild && (firstChild.x + firstChild.width / 2) < (node.x + node.width / 2)) {
+            btnSideClass = '-left-3.5';
           }
         }
 
-        const collapseBtnHtml = hasChildren ? `
-          <button type="button"
-            data-collapse-btn="${node.id}"
-            title="${node.collapsed ? `Mở rộng ${descendants.length} nhánh con` : 'Thu gọn các nhánh con'}"
-            class="collapse-toggle-btn absolute ${togglePosClass} min-w-[24px] h-6 px-1.5 rounded-full flex items-center justify-center text-xs font-bold shadow-md border-2 border-white z-30 cursor-pointer ${
-              node.collapsed
-                ? 'bg-amber-600 text-white'
-                : 'bg-blue-900 text-white'
-            }">
-            ${node.collapsed ? `+${descendants.length}` : '−'}
-          </button>
-        ` : '';
+        const justifyMap = { left: 'justify-start text-left', center: 'justify-center text-center', right: 'justify-end text-right' };
+        const padStyle = node.shape === 'callout' ? 'padding: 8px 14px 20px 14px;' : 'padding: 10px 14px;';
 
-        el.innerHTML = `
-          ${svgBg}
-          <div class="relative w-full h-full flex items-center ${textAlignClass}" style="padding: ${innerPadding};">
-            <div class="node-editor w-full leading-snug"
-              contenteditable="${isEditing ? 'true' : 'false'}"
-              style="
-                font-size: ${node.fontSize}px;
+        return `
+          <div id="dom_${node.id}" class="node-wrapper absolute group ${isSelected ? 'selected' : ''} ${isEditing ? 'is-editing' : ''}"
+            style="left: ${node.x}px; top: ${node.y}px; width: ${node.width}px; height: ${node.height}px; z-index: ${node.zIndex || 1};">
+            <svg class="absolute inset-0 w-full h-full pointer-events-none overflow-visible drop-shadow-xs">${getShapeSVGBackground(node)}</svg>
+            <div class="relative w-full h-full flex items-center ${justifyMap[node.align || 'center']}" style="${padStyle}">
+              <div class="node-editor w-full leading-snug" contenteditable="${isEditing ? 'true' : 'false'}" style="
+                font-size: ${node.fontSize || 17}px;
                 font-weight: ${node.bold ? 'bold' : 'normal'};
                 font-style: ${node.italic ? 'italic' : 'normal'};
                 text-decoration: ${node.underline ? 'underline' : 'none'};
-                color: ${node.textColor};
-                text-align: ${node.align};
+                color: ${node.textColor || '#1e293b'};
+                text-align: ${node.align || 'center'};
               ">${escapeHtml(node.text)}</div>
+            </div>
+
+            ${isSelected && !isPresentationMode ? `
+              <div class="absolute -inset-1 border-2 border-blue-600 rounded-lg pointer-events-none"></div>
+              <div data-resize="${node.id}" title="Kéo để thay đổi kích thước" class="resize-handle absolute -bottom-2 -right-2 w-4 h-4 bg-white border-2 border-blue-700 rounded-sm cursor-nwse-resize shadow-sm z-20"></div>
+            ` : ''}
+
+            ${hasChildren ? `
+              <button type="button" data-collapse-btn="${node.id}" onclick="toggleBranchCollapse(event, '${node.id}')"
+                title="${node.collapsed ? 'Mở rộng nhánh con' : 'Thu gọn các nhánh con'}"
+                class="collapse-toggle-btn absolute ${btnSideClass} top-1/2 -translate-y-1/2 min-w-[24px] h-6 px-1.5 rounded-full flex items-center justify-center text-xs font-bold shadow-md border-2 border-white z-30 cursor-pointer ${node.collapsed ? 'bg-amber-600 text-white' : 'bg-blue-900 text-white'}">
+                ${node.collapsed ? `+${descendants.length}` : '−'}
+              </button>
+            ` : ''}
+
+            ${!isPresentationMode ? `
+              <div data-anchor="top" data-node="${node.id}" title="Kéo để nối nhánh" class="anchor-point absolute -top-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white shadow cursor-crosshair z-20"></div>
+              <div data-anchor="bottom" data-node="${node.id}" title="Kéo để nối nhánh" class="anchor-point absolute -bottom-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white shadow cursor-crosshair z-20"></div>
+              <div data-anchor="left" data-node="${node.id}" title="Kéo để nối nhánh" class="anchor-point absolute top-1/2 -left-2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white shadow cursor-crosshair z-20"></div>
+              <div data-anchor="right" data-node="${node.id}" title="Kéo để nối nhánh" class="anchor-point absolute top-1/2 -right-2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white shadow cursor-crosshair z-20"></div>
+            ` : ''}
           </div>
-
-          <!-- Khung viền chọn & Tay nắm thay đổi kích thước -->
-          ${isSelected ? `
-            <div class="absolute -inset-1 border-2 ${isEditing ? 'border-emerald-600 border-dashed' : 'border-blue-600'} rounded-lg pointer-events-none"></div>
-            <div data-resize="${node.id}" title="Kéo để thay đổi kích thước"
-              class="resize-handle absolute -bottom-2 -right-2 w-4 h-4 bg-white border-2 border-blue-700 rounded-sm cursor-nwse-resize shadow-sm z-20"></div>
-          ` : ''}
-
-          <!-- Nút đóng / mở nhánh con -->
-          ${collapseBtnHtml}
-
-          <!-- 4 Điểm neo nối nhánh thông minh -->
-          <div data-anchor="top" data-node="${node.id}" title="Kéo để nối nhánh"
-            class="anchor-point absolute -top-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white shadow cursor-crosshair z-20"></div>
-          <div data-anchor="bottom" data-node="${node.id}" title="Kéo để nối nhánh"
-            class="anchor-point absolute -bottom-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white shadow cursor-crosshair z-20"></div>
-          <div data-anchor="left" data-node="${node.id}" title="Kéo để nối nhánh"
-            class="anchor-point absolute top-1/2 -left-2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white shadow cursor-crosshair z-20"></div>
-          <div data-anchor="right" data-node="${node.id}" title="Kéo để nối nhánh"
-            class="anchor-point absolute top-1/2 -right-2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white shadow cursor-crosshair z-20"></div>
         `;
+      }).join('');
 
-        // Gắn sự kiện cho nút đóng/mở nhánh riêng biệt để không kích hoạt kéo thả khối
-        const collapseBtn = el.querySelector('[data-collapse-btn]');
-        if (collapseBtn) {
-          collapseBtn.addEventListener('pointerdown', (e) => {
-            e.stopPropagation();
-          });
-          collapseBtn.addEventListener('click', (e) => {
-            toggleNodeCollapse(e, node.id);
-          });
+      // Gắn sự kiện tương tác trực tiếp lên từng khối
+      sortedNodes.forEach(node => {
+        if (hiddenSet.has(node.id)) return;
+        const el = document.getElementById(`dom_${node.id}`);
+        if (el) {
+          el.addEventListener('pointerdown', (e) => handleNodePointerDown(e, node));
         }
-
-        // Sự kiện chuột / chạm trên khối
-        el.addEventListener('pointerdown', (e) => handleNodePointerDown(e, node));
-        el.addEventListener('dblclick', (e) => {
-          if (isPresentationMode) return;
-          if (e.target.closest('[data-collapse-btn]') || e.target.getAttribute('data-anchor') || e.target.classList.contains('resize-handle')) return;
-          e.stopPropagation();
-          e.preventDefault();
-          startEditingNode(node.id);
-        });
-
-        container.appendChild(el);
       });
-    }
-
-    function escapeHtml(str) {
-      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
     function selectAllContentEditable(el) {
@@ -2626,6 +2660,7 @@
     }
 
     function loadTemplateData(key, shouldPushHistory = true) {
+      state.lessonId = null;
       state.drawings = [];
       selectedItem = null;
 
