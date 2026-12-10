@@ -163,7 +163,7 @@
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="3"></circle><path d="M12 3v6m0 6v6M3 12h6m6 0h6m-2.6-6.4-4.2 4.2m-4.4 4.4-4.2 4.2m0-12.8 4.2 4.2m4.4 4.4 4.2 4.2"></path>
         </svg>
-        <span data-i18n="appBadge" class="font-bold text-xs tracking-wide">BẢNG SOẠN BÀI</span>
+        <span data-i18n="appBadge" class="font-bold text-xs tracking-wide hidden lg:inline">BẢNG SOẠN BÀI</span>
       </div>
 
       <input id="lesson-title" type="text" value="Bài giảng: Sơ đồ tư duy kiến thức trọng tâm" class="px-2 py-1 text-sm font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-600 w-36 xl:w-52" title="Nhấp để đổi tên bài học">
@@ -879,8 +879,8 @@
           </div>
         </div>
 
-        <!-- LỚP 3: NÉT VẼ TỰ DO TRỰC TIẾP (FREEHAND SVG LAYER - NẰM TRÊN KHỐI ĐỂ DẠ QUANG ĐƯỢC TRONG KHỐI) -->
-        <svg id="drawings-svg" class="overflow-visible pointer-events-none" style="position: absolute; top: 0; left: 0; width: 1px; height: 1px; z-index: 40; mix-blend-mode: multiply;"></svg>
+        <!-- LỚP 3: NÉT VẼ TỰ DO TRỰC TIẾP (FREEHAND SVG LAYER - NẰM TRÊN TẤT CẢ KHỐI & HÌNH ẢNH) -->
+        <svg id="drawings-svg" class="overflow-visible pointer-events-none" style="position: absolute; top: 0; left: 0; width: 1px; height: 1px; z-index: 9999;"></svg>
 
       </div>
 
@@ -2929,8 +2929,10 @@
       svg.innerHTML = allStrokes.map(stroke => {
         if (!stroke.points || stroke.points.length < 2) return '';
         const d = stroke.points.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
-        const opacity = stroke.isHighlighter ? 0.42 : 1;
+        const opacity = stroke.isHighlighter ? 0.36 : 1;
+        const blendStyle = stroke.isHighlighter ? 'mix-blend-mode: multiply;' : '';
         return `<path d="${d}" stroke="${stroke.color}" stroke-width="${stroke.size}" stroke-opacity="${opacity}"
+          style="${blendStyle}"
           fill="none" stroke-linecap="round" stroke-linejoin="round"
           class="${activeTool === 'eraser' ? 'pointer-events-auto cursor-cell hover:opacity-30' : ''}"
           onpointerenter="if(isDrawing && activeTool === 'eraser') eraseStroke('${stroke.id}')"
@@ -3683,38 +3685,13 @@
     }
 
     function exportPNG() {
-      showToast('Đang kết xuất hình ảnh chất lượng cao...');
+      showToast(currentLang === 'en' ? 'Capturing board screenshot...' : 'Đang chụp ảnh màn hình bảng...');
 
-      // Tính toán khung bao toàn bộ nội dung (nodes + drawings)
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      state.nodes.forEach(n => {
-        minX = Math.min(minX, n.x);
-        minY = Math.min(minY, n.y);
-        maxX = Math.max(maxX, n.x + n.width);
-        maxY = Math.max(maxY, n.y + n.height);
-      });
-      state.drawings.forEach(s => {
-        s.points.forEach(p => {
-          minX = Math.min(minX, p.x);
-          minY = Math.min(minY, p.y);
-          maxX = Math.max(maxX, p.x);
-          maxY = Math.max(maxY, p.y);
-        });
-      });
-
-      if (!isFinite(minX)) {
-        minX = 0; minY = 0; maxX = 1000; maxY = 600;
-      }
-
-      const margin = 60;
-      minX -= margin;
-      minY -= margin;
-      maxX += margin;
-      maxY += margin;
-
-      const width = Math.max(600, maxX - minX);
-      const height = Math.max(400, maxY - minY);
-      const scale = 2; // Xuất ảnh độ phân giải 2x sắc nét để in ấn hoặc chèn PowerPoint
+      const vp = document.getElementById('viewport');
+      const rect = vp.getBoundingClientRect();
+      const width = Math.max(320, Math.round(rect.width));
+      const height = Math.max(240, Math.round(rect.height));
+      const scale = 2; // Độ phân giải 2x Retina sắc nét
 
       const canvas = document.createElement('canvas');
       canvas.width = width * scale;
@@ -3722,207 +3699,310 @@
       const ctx = canvas.getContext('2d');
       ctx.scale(scale, scale);
 
-      // Nền trắng sạch
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, width, height);
+      const finalizeAndDownload = () => {
+        ctx.save();
+        // Áp dụng đúng phép biến đổi Pan & Zoom hiện tại của màn hình bảng
+        ctx.translate(view.x, view.y);
+        ctx.scale(view.scale, view.scale);
 
-      ctx.save();
-      ctx.translate(-minX, -minY);
+        const hiddenAll = getHiddenNodeIdsSet();
+        const hiddenDirectNodes = new Set(state.nodes.filter(n => n.isHidden).map(n => n.id));
 
-      // 1. Vẽ các nhánh nối
-      state.connectors.forEach(conn => {
-        const fromNode = state.nodes.find(n => n.id === conn.fromId);
-        const toNode = state.nodes.find(n => n.id === conn.toId);
-        if (!fromNode || !toNode) return;
+        // 1. Vẽ các nhánh nối đang hiển thị
+        state.connectors.forEach(conn => {
+          if (
+            hiddenAll.has(conn.fromId) ||
+            hiddenAll.has(conn.toId) ||
+            hiddenDirectNodes.has(conn.fromId) ||
+            hiddenDirectNodes.has(conn.toId)
+          ) return;
 
-        const anchors = (conn.fromAnchor && conn.toAnchor)
-          ? { from: conn.fromAnchor, to: conn.toAnchor }
-          : getBestAnchors(fromNode, toNode);
-        const p1 = getAnchorCoords(fromNode, anchors.from);
-        const p2 = getAnchorCoords(toNode, anchors.to);
-        const { d, mid } = computeConnectorPath(p1, p2, anchors.from, anchors.to, conn.style || 'curved');
+          const fromNode = state.nodes.find(n => n.id === conn.fromId);
+          const toNode = state.nodes.find(n => n.id === conn.toId);
+          if (!fromNode || !toNode) return;
 
-        const path2D = new Path2D(d);
-        ctx.strokeStyle = conn.color || '#2563eb';
-        ctx.lineWidth = conn.width || 3;
-        ctx.lineCap = 'round';
-        ctx.stroke(path2D);
+          const anchors = (conn.fromAnchor && conn.toAnchor)
+            ? { from: conn.fromAnchor, to: conn.toAnchor }
+            : getBestAnchors(fromNode, toNode);
+          const p1 = getAnchorCoords(fromNode, anchors.from);
+          const p2 = getAnchorCoords(toNode, anchors.to);
+          const { d, mid } = computeConnectorPath(p1, p2, anchors.from, anchors.to, conn.style || 'curved');
 
-        if (conn.label) {
-          ctx.font = 'bold 14px "Times New Roman", Times, serif';
-          const tw = ctx.measureText(conn.label).width + 16;
-          ctx.fillStyle = '#ffffff';
+          const path2D = new Path2D(d);
           ctx.strokeStyle = conn.color || '#2563eb';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.roundRect(mid.x - tw / 2, mid.y - 12, tw, 24, 8);
-          ctx.fill();
-          ctx.stroke();
+          ctx.lineWidth = conn.width || 3;
+          ctx.lineCap = 'round';
+          ctx.stroke(path2D);
 
-          ctx.fillStyle = '#1e293b';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(conn.label, mid.x, mid.y);
-        }
-      });
-
-      // 2. Vẽ các khối nội dung
-      const sortedNodes = [...state.nodes].sort((a, b) => (a.zIndex || 1) - (b.zIndex || 1));
-      sortedNodes.forEach(node => {
-        if (node.isHidden) return;
-
-        ctx.save();
-        ctx.translate(node.x, node.y);
-
-        if (node.shape === 'image' && node.imageSrc) {
-          const domImg = document.querySelector(`#dom_${node.id} img`);
-          if (domImg && domImg.complete && domImg.naturalWidth > 0) {
-            ctx.drawImage(domImg, 0, 0, node.width, node.height);
-          }
-          ctx.restore();
-          return;
-        }
-
-        if (node.shape !== 'text') {
-          ctx.fillStyle = node.bgColor || '#ffffff';
-          ctx.strokeStyle = node.borderColor || '#2563eb';
-          ctx.lineWidth = node.borderWidth || 2;
-          if (node.borderStyle === 'dashed') ctx.setLineDash([7, 5]);
-
-          ctx.beginPath();
-          if (node.shape === 'oval') {
-            ctx.ellipse(node.width / 2, node.height / 2, node.width / 2, node.height / 2, 0, 0, Math.PI * 2);
-          } else if (node.shape === 'diamond') {
-            ctx.moveTo(node.width / 2, 0);
-            ctx.lineTo(node.width, node.height / 2);
-            ctx.lineTo(node.width / 2, node.height);
-            ctx.lineTo(0, node.height / 2);
+          if (conn.arrow) {
+            const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+            const headLen = 10 + (conn.width || 3);
+            ctx.fillStyle = conn.color || '#2563eb';
+            ctx.beginPath();
+            ctx.moveTo(p2.x, p2.y);
+            ctx.lineTo(p2.x - headLen * Math.cos(angle - Math.PI / 6), p2.y - headLen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(p2.x - headLen * Math.cos(angle + Math.PI / 6), p2.y - headLen * Math.sin(angle + Math.PI / 6));
             ctx.closePath();
-          } else if (node.shape === 'pill') {
-            ctx.roundRect(0, 0, node.width, node.height, node.height / 2);
-          } else if (node.shape === 'rect' || node.shape === 'sticky') {
-            ctx.rect(0, 0, node.width, node.height);
-          } else {
-            ctx.roundRect(0, 0, node.width, node.height, 14);
+            ctx.fill();
           }
-          ctx.fill();
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
 
-        // Vẽ văn bản Times New Roman bên trong khối (hỗ trợ cả định dạng màu/đậm/nghiêng từng từ)
-        const baseBold = !!node.bold;
-        const baseItalic = !!node.italic;
-        const baseColor = node.textColor || '#1e293b';
-        const fontSize = node.fontSize || 17;
-        const lineHeight = fontSize * 1.25;
+          if (conn.label) {
+            ctx.font = 'bold 14px "Times New Roman", Times, serif';
+            const tw = ctx.measureText(conn.label).width + 16;
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = conn.color || '#2563eb';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(mid.x - tw / 2, mid.y - 12, tw, 24, 8);
+            ctx.fill();
+            ctx.stroke();
 
-        const domEditor = document.querySelector(`#dom_${node.id} .node-editor`);
-        const runsLines = [[]];
+            ctx.fillStyle = '#1e293b';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(conn.label, mid.x, mid.y);
+          }
+        });
 
-        if (domEditor && node.richHtml) {
-          const walkDomRuns = (elNode, inherited) => {
-            if (elNode.nodeType === Node.TEXT_NODE) {
-              const parts = elNode.nodeValue.split('\n');
-              parts.forEach((part, idx) => {
-                if (idx > 0) runsLines.push([]);
-                if (part.length > 0) {
-                  runsLines[runsLines.length - 1].push({ text: part, ...inherited });
+        // 2. Vẽ các khối nội dung đang hiển thị
+        const sortedNodes = [...state.nodes]
+          .filter(n => !hiddenAll.has(n.id))
+          .sort((a, b) => (a.zIndex || 1) - (b.zIndex || 1));
+
+        sortedNodes.forEach(node => {
+          ctx.save();
+          ctx.translate(node.x, node.y);
+
+          if (node.shape === 'image' && node.imageSrc) {
+            const domImg = document.querySelector(`#dom_${node.id} img`);
+            if (domImg && domImg.complete && domImg.naturalWidth > 0) {
+              ctx.drawImage(domImg, 0, 0, node.width, node.height);
+            }
+            ctx.restore();
+            return;
+          }
+
+          if (node.shape !== 'text') {
+            ctx.fillStyle = node.bgColor || '#ffffff';
+            ctx.strokeStyle = node.borderColor || '#2563eb';
+            ctx.lineWidth = node.borderWidth || 2;
+            if (node.borderStyle === 'dashed') ctx.setLineDash([7, 5]);
+
+            ctx.beginPath();
+            if (node.shape === 'oval') {
+              ctx.ellipse(node.width / 2, node.height / 2, node.width / 2, node.height / 2, 0, 0, Math.PI * 2);
+            } else if (node.shape === 'diamond') {
+              ctx.moveTo(node.width / 2, 0);
+              ctx.lineTo(node.width, node.height / 2);
+              ctx.lineTo(node.width / 2, node.height);
+              ctx.lineTo(0, node.height / 2);
+              ctx.closePath();
+            } else if (node.shape === 'hexagon') {
+              const inset = Math.min(28, node.width * 0.18);
+              ctx.moveTo(inset, 0);
+              ctx.lineTo(node.width - inset, 0);
+              ctx.lineTo(node.width, node.height / 2);
+              ctx.lineTo(node.width - inset, node.height);
+              ctx.lineTo(inset, node.height);
+              ctx.lineTo(0, node.height / 2);
+              ctx.closePath();
+            } else if (node.shape === 'pill') {
+              ctx.roundRect(0, 0, node.width, node.height, node.height / 2);
+            } else if (node.shape === 'rect' || node.shape === 'sticky') {
+              ctx.rect(0, 0, node.width, node.height);
+            } else {
+              ctx.roundRect(0, 0, node.width, node.height, 14);
+            }
+            ctx.fill();
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          // Vẽ văn bản Times New Roman bên trong khối
+          const baseBold = !!node.bold;
+          const baseItalic = !!node.italic;
+          const baseColor = node.textColor || '#1e293b';
+          const fontSize = node.fontSize || 17;
+          const lineHeight = fontSize * 1.25;
+
+          const domEditor = document.querySelector(`#dom_${node.id} .node-editor`);
+          const runsLines = [[]];
+
+          if (domEditor && node.richHtml) {
+            const walkDomRuns = (elNode, inherited) => {
+              if (elNode.nodeType === Node.TEXT_NODE) {
+                const parts = elNode.nodeValue.split('\n');
+                parts.forEach((part, idx) => {
+                  if (idx > 0) runsLines.push([]);
+                  if (part.length > 0) {
+                    runsLines[runsLines.length - 1].push({ text: part, ...inherited });
+                  }
+                });
+              } else if (elNode.nodeType === Node.ELEMENT_NODE) {
+                const tag = elNode.tagName;
+                if (tag === 'BR') {
+                  runsLines.push([]);
+                  return;
                 }
-              });
-            } else if (elNode.nodeType === Node.ELEMENT_NODE) {
-              const tag = elNode.tagName;
-              if (tag === 'BR') {
-                runsLines.push([]);
-                return;
+                const isBlock = tag === 'DIV' || tag === 'P';
+                if (isBlock && runsLines[runsLines.length - 1].length > 0) {
+                  runsLines.push([]);
+                }
+                const cs = window.getComputedStyle(elNode);
+                const nextStyle = {
+                  bold: inherited.bold || tag === 'B' || tag === 'STRONG' || parseInt(cs.fontWeight, 10) >= 600 || cs.fontWeight === 'bold',
+                  italic: inherited.italic || tag === 'I' || tag === 'EM' || cs.fontStyle === 'italic',
+                  underline: inherited.underline || tag === 'U' || (cs.textDecorationLine || cs.textDecoration || '').includes('underline'),
+                  color: elNode.style?.color || elNode.getAttribute('color') || cs.color || inherited.color
+                };
+                elNode.childNodes.forEach(child => walkDomRuns(child, nextStyle));
               }
-              const isBlock = tag === 'DIV' || tag === 'P';
-              if (isBlock && runsLines[runsLines.length - 1].length > 0) {
-                runsLines.push([]);
+            };
+            walkDomRuns(domEditor, { bold: baseBold, italic: baseItalic, underline: !!node.underline, color: baseColor });
+          } else {
+            (node.text || '').split('\n').forEach((line, idx) => {
+              if (idx > 0) runsLines.push([]);
+              runsLines[runsLines.length - 1].push({ text: line, bold: baseBold, italic: baseItalic, underline: !!node.underline, color: baseColor });
+            });
+          }
+
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'left';
+          const totalTextH = runsLines.length * lineHeight;
+          let startY = (node.height - totalTextH) / 2 + lineHeight / 2;
+
+          runsLines.forEach(segments => {
+            let totalW = 0;
+            segments.forEach(seg => {
+              ctx.font = `${seg.italic ? 'italic ' : ''}${seg.bold ? 'bold ' : ''}${fontSize}px "Times New Roman", Times, serif`;
+              seg.w = ctx.measureText(seg.text).width;
+              totalW += seg.w;
+            });
+
+            const maxAvailW = node.width - 20;
+            const scaleX = totalW > maxAvailW && totalW > 0 ? maxAvailW / totalW : 1;
+            const renderW = totalW * scaleX;
+
+            let curX = (node.width - renderW) / 2;
+            if (node.align === 'left') curX = 14;
+            else if (node.align === 'right') curX = node.width - 14 - renderW;
+
+            segments.forEach(seg => {
+              ctx.font = `${seg.italic ? 'italic ' : ''}${seg.bold ? 'bold ' : ''}${fontSize}px "Times New Roman", Times, serif`;
+              ctx.fillStyle = seg.color || baseColor;
+              ctx.fillText(seg.text, curX, startY, seg.w * scaleX);
+              if (seg.underline && seg.w > 0) {
+                ctx.strokeStyle = seg.color || baseColor;
+                ctx.lineWidth = Math.max(1, fontSize / 15);
+                ctx.beginPath();
+                ctx.moveTo(curX, startY + fontSize * 0.45);
+                ctx.lineTo(curX + seg.w * scaleX, startY + fontSize * 0.45);
+                ctx.stroke();
               }
-              const cs = window.getComputedStyle(elNode);
-              const nextStyle = {
-                bold: inherited.bold || tag === 'B' || tag === 'STRONG' || parseInt(cs.fontWeight, 10) >= 600 || cs.fontWeight === 'bold',
-                italic: inherited.italic || tag === 'I' || tag === 'EM' || cs.fontStyle === 'italic',
-                underline: inherited.underline || tag === 'U' || (cs.textDecorationLine || cs.textDecoration || '').includes('underline'),
-                color: elNode.style?.color || elNode.getAttribute('color') || cs.color || inherited.color
-              };
-              elNode.childNodes.forEach(child => walkDomRuns(child, nextStyle));
-            }
-          };
-          walkDomRuns(domEditor, { bold: baseBold, italic: baseItalic, underline: !!node.underline, color: baseColor });
-        } else {
-          (node.text || '').split('\n').forEach((line, idx) => {
-            if (idx > 0) runsLines.push([]);
-            runsLines[runsLines.length - 1].push({ text: line, bold: baseBold, italic: baseItalic, underline: !!node.underline, color: baseColor });
-          });
-        }
-
-        ctx.textBaseline = 'middle';
-        ctx.textAlign = 'left';
-        const totalTextH = runsLines.length * lineHeight;
-        let startY = (node.height - totalTextH) / 2 + lineHeight / 2;
-
-        runsLines.forEach(segments => {
-          let totalW = 0;
-          segments.forEach(seg => {
-            ctx.font = `${seg.italic ? 'italic ' : ''}${seg.bold ? 'bold ' : ''}${fontSize}px "Times New Roman", Times, serif`;
-            seg.w = ctx.measureText(seg.text).width;
-            totalW += seg.w;
+              curX += seg.w * scaleX;
+            });
+            startY += lineHeight;
           });
 
-          const maxAvailW = node.width - 20;
-          const scaleX = totalW > maxAvailW && totalW > 0 ? maxAvailW / totalW : 1;
-          const renderW = totalW * scaleX;
+          ctx.restore();
+        });
 
-          let curX = (node.width - renderW) / 2;
-          if (node.align === 'left') curX = 14;
-          else if (node.align === 'right') curX = node.width - 14 - renderW;
+        // 3. Vẽ các nét vẽ tự do & dạ quang đè lên trên cùng
+        state.drawings.forEach(stroke => {
+          if (!stroke.points || stroke.points.length < 2) return;
+          ctx.save();
+          ctx.strokeStyle = stroke.color;
+          ctx.lineWidth = stroke.size;
+          ctx.globalAlpha = stroke.isHighlighter ? 0.36 : 1;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          stroke.points.forEach((p, idx) => {
+            idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+          });
+          ctx.stroke();
+          ctx.restore();
+        });
 
-          segments.forEach(seg => {
-            ctx.font = `${seg.italic ? 'italic ' : ''}${seg.bold ? 'bold ' : ''}${fontSize}px "Times New Roman", Times, serif`;
-            ctx.fillStyle = seg.color || baseColor;
-            ctx.fillText(seg.text, curX, startY, seg.w * scaleX);
-            if (seg.underline && seg.w > 0) {
-              ctx.strokeStyle = seg.color || baseColor;
-              ctx.lineWidth = Math.max(1, fontSize / 15);
+        ctx.restore();
+
+        const link = document.createElement('a');
+        link.download = `${(state.title || 'chup-man-hinh-bang').replace(/[^a-zA-Z0-9\u00C0-\u1EF9-_ ]/g, '_')}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast(currentLang === 'en' ? 'Board screenshot exported!' : 'Đã xuất ảnh chụp màn hình bảng!');
+      };
+
+      // Vẽ lớp nền của màn hình bảng hiện tại (màu nền, chấm bi, ô ly, dòng kẻ hoặc ảnh nền tùy chọn)
+      const drawGridPattern = () => {
+        ctx.fillStyle = state.gridStyle === 'ruled' ? '#fffef9' : '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+
+        const step = 24 * view.scale;
+        if (step < 4) return;
+        const offsetX = ((view.x % step) + step) % step;
+        const offsetY = ((view.y % step) + step) % step;
+
+        if (state.gridStyle === 'dots') {
+          ctx.fillStyle = '#cbd5e1';
+          const r = Math.max(1, 1.3 * view.scale);
+          for (let x = offsetX; x <= width; x += step) {
+            for (let y = offsetY; y <= height; y += step) {
               ctx.beginPath();
-              ctx.moveTo(curX, startY + fontSize * 0.45);
-              ctx.lineTo(curX + seg.w * scaleX, startY + fontSize * 0.45);
-              ctx.stroke();
+              ctx.arc(x, y, r, 0, Math.PI * 2);
+              ctx.fill();
             }
-            curX += seg.w * scaleX;
-          });
-          startY += lineHeight;
-        });
+          }
+        } else if (state.gridStyle === 'lines') {
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let x = offsetX; x <= width; x += step) {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, height);
+          }
+          for (let y = offsetY; y <= height; y += step) {
+            ctx.moveTo(0, y);
+            ctx.lineTo(width, y);
+          }
+          ctx.stroke();
+        } else if (state.gridStyle === 'ruled') {
+          ctx.strokeStyle = '#dbeafe';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let y = offsetY; y <= height; y += step) {
+            ctx.moveTo(0, y);
+            ctx.lineTo(width, y);
+          }
+          ctx.stroke();
+        }
+      };
 
-        ctx.restore();
-      });
-
-      // 3. Vẽ các nét vẽ tự do
-      state.drawings.forEach(stroke => {
-        if (!stroke.points || stroke.points.length < 2) return;
-        ctx.save();
-        ctx.strokeStyle = stroke.color;
-        ctx.lineWidth = stroke.size;
-        ctx.globalAlpha = stroke.isHighlighter ? 0.38 : 1;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        stroke.points.forEach((p, idx) => {
-          idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
-        });
-        ctx.stroke();
-        ctx.restore();
-      });
-
-      ctx.restore();
-
-      const link = document.createElement('a');
-      link.download = `${(state.title || 'so-do-tu-duy').replace(/[^a-zA-Z0-9\u00C0-\u1EF9-_ ]/g, '_')}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-      showToast('Đã xuất hình ảnh PNG thành công!');
+      if (state.gridStyle === 'image' && state.customBgImage) {
+        const bgImg = new Image();
+        bgImg.onload = () => {
+          const imgRatio = bgImg.naturalWidth / bgImg.naturalHeight;
+          const boxRatio = width / height;
+          let drawW = width, drawH = height, drawX = 0, drawY = 0;
+          if (imgRatio > boxRatio) {
+            drawW = height * imgRatio;
+            drawX = (width - drawW) / 2;
+          } else {
+            drawH = width / imgRatio;
+            drawY = (height - drawH) / 2;
+          }
+          ctx.drawImage(bgImg, drawX, drawY, drawW, drawH);
+          finalizeAndDownload();
+        };
+        bgImg.onerror = () => {
+          drawGridPattern();
+          finalizeAndDownload();
+        };
+        bgImg.src = state.customBgImage;
+      } else {
+        drawGridPattern();
+        finalizeAndDownload();
+      }
     }
 
     function confirmClearBoard() {
