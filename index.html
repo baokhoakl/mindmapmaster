@@ -283,6 +283,12 @@
         <span>📚 <span data-i18n="libraryBtn">Tủ bài</span> (<span id="saved-count-badge">0</span>)</span>
       </button>
 
+      <!-- Nút Cộng tác nhiều người theo Mã phòng -->
+      <button id="btn-collab-room" onclick="openCollabModal()" title="Cùng chỉnh sửa bảng với nhiều người theo Mã phòng" class="flex items-center gap-1 px-2 py-1 text-xs font-bold text-purple-950 bg-purple-100 hover:bg-purple-200 border border-purple-300 rounded-lg cursor-pointer">
+        <span id="collab-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+        <span id="collab-btn-label" data-i18n="collabBtn">Cộng tác</span>
+      </button>
+
       <!-- Nút hiện lại nhanh các khối gốc đang ẩn (chỉ hiện nếu có khối gốc bị ẩn) -->
       <button id="btn-restore-root-hidden" onclick="restoreAllRootHiddenNodes()" title="Hiện lại khối chính đang ẩn" class="hidden flex items-center gap-1 px-2 py-1 text-xs font-bold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg cursor-pointer">
         <span>👁️ +<span id="root-hidden-count">0</span></span>
@@ -1217,8 +1223,114 @@
     </div>
   </div>
 
+  <!-- MODAL CỘNG TÁC NHIỀU NGƯỜI THEO MÃ PHÒNG (COLLABORATION ROOM MODAL) -->
+  <div id="collab-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-purple-50">
+        <div>
+          <h2 class="text-lg font-bold text-purple-950">👥 Cộng Tác Nhiều Người Trên Một Bảng</h2>
+          <p class="text-xs text-slate-600">Chia sẻ Mã phòng để mọi người cùng chỉnh sửa sơ đồ trực tiếp theo thời gian thực</p>
+        </div>
+        <button onclick="closeCollabModal()" class="w-8 h-8 rounded-full hover:bg-purple-100 flex items-center justify-center font-bold text-lg cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Tên hiển thị của bạn trong phòng:</label>
+          <input id="collab-user-name" type="text" placeholder="Ví dụ: Cô Lan, Thầy Minh, Nhóm 1..." class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold focus:outline-none focus:border-purple-600">
+        </div>
+
+        <div id="collab-disconnected-view" class="space-y-3">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <p class="text-xs font-bold text-slate-700">1. Tạo phòng mới từ bảng hiện tại của bạn:</p>
+            <button onclick="createAndJoinCollabRoom()" class="w-full py-2 px-4 bg-purple-700 hover:bg-purple-800 text-white font-bold rounded-xl shadow-xs cursor-pointer">
+              + Tạo Mã Phòng Mới &amp; Bắt Đầu Chia Sẻ
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <p class="text-xs font-bold text-slate-700">2. Hoặc nhập Mã phòng có sẵn để tham gia:</p>
+            <div class="flex gap-2">
+              <input id="collab-room-input" type="text" placeholder="Nhập mã phòng (VD: LOP-8A1)" class="flex-1 px-3 py-2 border border-slate-300 rounded-xl font-bold uppercase focus:outline-none focus:border-purple-600">
+              <button onclick="joinExistingCollabRoom()" class="px-4 py-2 bg-blue-800 hover:bg-blue-900 text-white font-bold rounded-xl cursor-pointer">
+                Vào phòng
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="collab-connected-view" class="hidden space-y-3">
+          <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-900">🟢 Đang kết nối trực tuyến • Mã phòng:</span>
+              <span id="collab-active-room-code" class="px-2.5 py-0.5 bg-white border border-emerald-400 rounded-lg font-bold text-base text-purple-900 tracking-wider">---</span>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+              <button onclick="copyCollabRoomCode()" class="flex-1 py-1.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-lg cursor-pointer">
+                📋 Sao chép Mã phòng gửi mọi người
+              </button>
+              <button onclick="leaveCollabRoom()" class="py-1.5 px-3 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold rounded-lg cursor-pointer">
+                Rời phòng
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <p class="text-xs font-bold text-slate-600 mb-1.5">Thành viên đang hoạt động trong phòng (<span id="collab-members-count">1</span>):</p>
+            <div id="collab-members-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- THÔNG BÁO NHANH (TOAST MESSAGE) -->
   <div id="toast-box" class="fixed bottom-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2 rounded-full shadow-lg text-sm font-bold transition-opacity hidden">Đã nhân bản khối nội dung</div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__collabCloud = {
+      ready: false,
+      db: null,
+      auth: null,
+      user: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'default-app-id',
+      doc, getDoc, setDoc, onSnapshot, collection, deleteDoc
+    };
+
+    async function initCloudCollab() {
+      try {
+        if (typeof __firebase_config === 'undefined') return;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        window.__collabCloud.db = db;
+        window.__collabCloud.auth = auth;
+        window.__collabCloud.user = auth.currentUser;
+        window.__collabCloud.ready = !!auth.currentUser;
+
+        // Tự động kết nối lại nếu trước đó đang ở trong phòng
+        const savedRoom = sessionStorage.getItem('mindmap_collab_room_id');
+        if (savedRoom && window.connectToCollabRoom) {
+          window.connectToCollabRoom(savedRoom, false);
+        }
+      } catch (err) {
+        console.warn('Cloud collab init skipped:', err);
+      }
+    }
+    initCloudCollab();
+  </script>
 
   <script>
     /* =========================================================================
@@ -1259,6 +1371,7 @@
         clearBgBtn: '✕ Xóa nền',
         saveExportBtn: 'Lưu / Xuất',
         libraryBtn: 'Tủ bài',
+        collabBtn: 'Cộng tác',
         presentBtn: 'Trình chiếu',
         exitPresentBtn: '✕ Thoát trình chiếu (Esc)',
         menuSaveToLib: '📌 Lưu bảng vào Tủ bài giảng',
@@ -1306,6 +1419,7 @@
         clearBgBtn: '✕ Remove Bg',
         saveExportBtn: 'Save / Export',
         libraryBtn: 'My Boards',
+        collabBtn: 'Collaborate',
         presentBtn: 'Present',
         exitPresentBtn: '✕ Exit Presentation (Esc)',
         menuSaveToLib: '📌 Save to My Boards',
@@ -1529,6 +1643,270 @@
       } catch (e) {
         console.warn('Không thể lưu tự động vào trình duyệt:', e);
       }
+      if (typeof scheduleCollabSyncPush === 'function') {
+        scheduleCollabSyncPush();
+      }
+    }
+
+    /* =========================================================================
+       ĐỒNG BỘ CỘNG TÁC NHIỀU NGƯỜI THEO MÃ PHÒNG (REAL-TIME COLLABORATION)
+       ========================================================================= */
+    let collabState = {
+      roomId: null,
+      clientId: 'user_' + Math.random().toString(36).slice(2, 9),
+      userName: localStorage.getItem('mindmap_collab_username') || '',
+      unsubRoom: null,
+      unsubPresence: null,
+      presenceTimer: null,
+      pushTimer: null,
+      lastRemoteVersion: 0,
+      isApplyingRemote: false
+    };
+
+    function openCollabModal() {
+      const nameInput = document.getElementById('collab-user-name');
+      if (nameInput && !nameInput.value) {
+        nameInput.value = collabState.userName || (currentLang === 'en' ? 'Teacher / Member' : 'Thành viên');
+      }
+      updateCollabModalUI();
+      document.getElementById('collab-modal').classList.remove('hidden');
+    }
+
+    function closeCollabModal() {
+      const nameInput = document.getElementById('collab-user-name');
+      if (nameInput && nameInput.value.trim()) {
+        collabState.userName = nameInput.value.trim();
+        localStorage.setItem('mindmap_collab_username', collabState.userName);
+      }
+      document.getElementById('collab-modal').classList.add('hidden');
+    }
+
+    function updateCollabModalUI() {
+      const connected = !!collabState.roomId;
+      document.getElementById('collab-disconnected-view')?.classList.toggle('hidden', connected);
+      document.getElementById('collab-connected-view')?.classList.toggle('hidden', !connected);
+
+      const dot = document.getElementById('collab-status-dot');
+      const label = document.getElementById('collab-btn-label');
+      if (connected) {
+        document.getElementById('collab-active-room-code').textContent = collabState.roomId;
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        if (label) label.textContent = `Phòng: ${collabState.roomId}`;
+      } else {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        if (label) label.textContent = I18N[currentLang]?.collabBtn || 'Cộng tác';
+      }
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    async function createAndJoinCollabRoom() {
+      const nameInput = document.getElementById('collab-user-name');
+      collabState.userName = (nameInput?.value || '').trim() || 'Chủ phòng';
+      localStorage.setItem('mindmap_collab_username', collabState.userName);
+
+      const newRoomId = generateRoomCode();
+      await connectToCollabRoom(newRoomId, true);
+    }
+
+    async function joinExistingCollabRoom() {
+      const nameInput = document.getElementById('collab-user-name');
+      collabState.userName = (nameInput?.value || '').trim() || 'Thành viên';
+      localStorage.setItem('mindmap_collab_username', collabState.userName);
+
+      const rawCode = (document.getElementById('collab-room-input')?.value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (!rawCode) {
+        showToast('Vui lòng nhập Mã phòng hợp lệ!');
+        return;
+      }
+      await connectToCollabRoom(rawCode, false);
+    }
+
+    async function connectToCollabRoom(roomId, isCreator = false) {
+      const cloud = window.__collabCloud;
+      if (!cloud || !cloud.ready || !cloud.user) {
+        showToast('Đang kết nối máy chủ cộng tác, vui lòng thử lại sau 2 giây...');
+        return;
+      }
+
+      leaveCollabRoom(true);
+      collabState.roomId = roomId;
+      sessionStorage.setItem('mindmap_collab_room_id', roomId);
+      updateCollabModalUI();
+
+      const roomDocRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'mindmap_collab_rooms', roomId);
+      const membersColRef = cloud.collection(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `mindmap_room_${roomId}_members`);
+
+      try {
+        const snap = await cloud.getDoc(roomDocRef);
+        if (!snap.exists() || isCreator) {
+          await pushCollabBoardNow(true);
+        } else {
+          applyRemoteBoardSnapshot(snap.data());
+        }
+      } catch (err) {
+        console.warn('Room initial sync error:', err);
+      }
+
+      // Lắng nghe thay đổi bảng theo thời gian thực
+      collabState.unsubRoom = cloud.onSnapshot(roomDocRef, (docSnap) => {
+        if (!docSnap.exists()) return;
+        const data = docSnap.data();
+        if (!data || data.updatedBy === collabState.clientId) return;
+        if ((data.version || 0) <= collabState.lastRemoteVersion) return;
+        applyRemoteBoardSnapshot(data);
+      }, (err) => console.warn('Room listener error:', err));
+
+      // Cập nhật trạng thái hiện diện thành viên trong phòng
+      const updateMyPresence = async () => {
+        if (!collabState.roomId || !cloud.user) return;
+        try {
+          const myMemberRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `mindmap_room_${roomId}_members`, collabState.clientId);
+          await cloud.setDoc(myMemberRef, {
+            clientId: collabState.clientId,
+            name: collabState.userName || 'Thành viên',
+            lastSeen: Date.now()
+          });
+        } catch (e) {}
+      };
+      await updateMyPresence();
+      collabState.presenceTimer = setInterval(updateMyPresence, 15000);
+
+      collabState.unsubPresence = cloud.onSnapshot(membersColRef, (querySnap) => {
+        const now = Date.now();
+        const activeMembers = [];
+        querySnap.forEach(d => {
+          const m = d.data();
+          if (m && (now - (m.lastSeen || 0)) < 45000) {
+            activeMembers.push(m);
+          }
+        });
+        const countEl = document.getElementById('collab-members-count');
+        const listEl = document.getElementById('collab-members-list');
+        if (countEl) countEl.textContent = Math.max(1, activeMembers.length);
+        if (listEl) {
+          listEl.innerHTML = activeMembers.map(m => `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${m.clientId === collabState.clientId ? 'bg-purple-100 text-purple-900 border border-purple-300' : 'bg-slate-100 text-slate-800 border border-slate-200'}">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              ${escapeHtml(m.name)}${m.clientId === collabState.clientId ? ' (Bạn)' : ''}
+            </span>
+          `).join('');
+        }
+      }, (err) => console.warn('Members listener error:', err));
+
+      showToast(`Đã kết nối vào phòng cộng tác: ${roomId}`);
+    }
+
+    window.connectToCollabRoom = connectToCollabRoom;
+
+    function applyRemoteBoardSnapshot(data) {
+      if (!data || !data.payloadJson) return;
+      try {
+        const remoteState = JSON.parse(data.payloadJson);
+        collabState.isApplyingRemote = true;
+        collabState.lastRemoteVersion = data.version || Date.now();
+
+        state.title = remoteState.title || state.title;
+        state.gridStyle = remoteState.gridStyle || state.gridStyle;
+        state.customBgImage = remoteState.customBgImage || '';
+        state.branchAnimation = remoteState.branchAnimation || state.branchAnimation;
+        state.nodes = Array.isArray(remoteState.nodes) ? remoteState.nodes : [];
+        state.connectors = Array.isArray(remoteState.connectors) ? remoteState.connectors : [];
+        state.drawings = Array.isArray(remoteState.drawings) ? remoteState.drawings : [];
+
+        const titleEl = document.getElementById('lesson-title');
+        if (titleEl && document.activeElement !== titleEl) {
+          titleEl.value = state.title;
+        }
+        changeGridStyle(state.gridStyle, false);
+
+        // Giữ nguyên khung đang gõ chữ nếu người dùng hiện tại đang nhập liệu
+        if (editingNodeId && state.nodes.some(n => n.id === editingNodeId)) {
+          renderConnectors();
+          renderDrawings();
+        } else {
+          editingNodeId = null;
+          renderAll();
+          updateInspector();
+        }
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Error applying remote state:', e);
+      } finally {
+        collabState.isApplyingRemote = false;
+      }
+    }
+
+    function scheduleCollabSyncPush() {
+      if (!collabState.roomId || collabState.isApplyingRemote) return;
+      clearTimeout(collabState.pushTimer);
+      collabState.pushTimer = setTimeout(() => {
+        pushCollabBoardNow(false);
+      }, 280);
+    }
+
+    async function pushCollabBoardNow(forceImmediate = false) {
+      const cloud = window.__collabCloud;
+      if (!collabState.roomId || !cloud || !cloud.ready || !cloud.user) return;
+      if (collabState.isApplyingRemote && !forceImmediate) return;
+
+      try {
+        const roomDocRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'mindmap_collab_rooms', collabState.roomId);
+        const ver = Date.now();
+        collabState.lastRemoteVersion = ver;
+        await cloud.setDoc(roomDocRef, {
+          roomId: collabState.roomId,
+          version: ver,
+          updatedBy: collabState.clientId,
+          updatedByName: collabState.userName || 'Thành viên',
+          payloadJson: JSON.stringify({
+            title: state.title,
+            gridStyle: state.gridStyle,
+            customBgImage: state.customBgImage,
+            branchAnimation: state.branchAnimation,
+            nodes: state.nodes,
+            connectors: state.connectors,
+            drawings: state.drawings
+          })
+        });
+      } catch (err) {
+        console.warn('Push collab board error:', err);
+      }
+    }
+
+    function leaveCollabRoom(silent = false) {
+      const cloud = window.__collabCloud;
+      if (collabState.roomId && cloud && cloud.ready && cloud.user) {
+        try {
+          const myMemberRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `mindmap_room_${collabState.roomId}_members`, collabState.clientId);
+          cloud.deleteDoc(myMemberRef).catch(() => {});
+        } catch (e) {}
+      }
+      if (collabState.unsubRoom) { collabState.unsubRoom(); collabState.unsubRoom = null; }
+      if (collabState.unsubPresence) { collabState.unsubPresence(); collabState.unsubPresence = null; }
+      clearInterval(collabState.presenceTimer);
+      clearTimeout(collabState.pushTimer);
+      collabState.roomId = null;
+      sessionStorage.removeItem('mindmap_collab_room_id');
+      updateCollabModalUI();
+      if (!silent) showToast('Đã rời khỏi phòng cộng tác');
+    }
+
+    function copyCollabRoomCode() {
+      if (!collabState.roomId) return;
+      const temp = document.createElement('textarea');
+      temp.value = collabState.roomId;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast(`Đã sao chép Mã phòng: ${collabState.roomId}`);
     }
 
     /* =========================================================================
