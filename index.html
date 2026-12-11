@@ -4,6 +4,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Bảng Soạn Bài &amp; Sơ Đồ Tư Duy Giáo Viên</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     /* Thiết lập font Times New Roman chuẩn mực cho toàn bộ ứng dụng */
     * {
@@ -380,6 +381,9 @@
     <hr class="my-1 border-slate-100">
     <button onclick="exportPNG(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
       <span data-i18n="menuExportPng">🖼️ Xuất ảnh PNG chất lượng cao</span>
+    </button>
+    <button onclick="exportPDF(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold text-rose-800 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+      <span data-i18n="menuExportPdf">📄 Xuất file PDF (In ấn / Chia sẻ)</span>
     </button>
     <button onclick="exportJSON(); toggleFileMenu();" class="w-full text-left px-3.5 py-2 text-sm font-bold hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
       <span data-i18n="menuExportJson">💾 Tải file dự án (.json)</span>
@@ -1399,6 +1403,7 @@
         menuSaveToLib: '📌 Lưu bảng vào Tủ bài giảng',
         menuOpenLib: '📚 Mở Tủ bài giảng đã lưu',
         menuExportPng: '🖼️ Xuất ảnh PNG chất lượng cao',
+        menuExportPdf: '📄 Xuất file PDF (In ấn / Chia sẻ)',
         menuExportJson: '💾 Tải file dự án (.json)',
         menuImportJson: '📂 Mở file dự án (.json)',
         menuClearBoard: '🗑️ Xóa trắng toàn bộ bảng',
@@ -1447,6 +1452,7 @@
         menuSaveToLib: '📌 Save to My Boards',
         menuOpenLib: '📚 Open Saved Boards',
         menuExportPng: '🖼️ Export High-Res PNG',
+        menuExportPdf: '📄 Export PDF Document',
         menuExportJson: '💾 Download Project (.json)',
         menuImportJson: '📂 Open Project (.json)',
         menuClearBoard: '🗑️ Clear Entire Board',
@@ -1763,25 +1769,32 @@
 
       leaveCollabRoom(true);
       collabState.roomId = roomId;
+      collabState.lastRemoteVersion = 0;
       sessionStorage.setItem('mindmap_collab_room_id', roomId);
       updateCollabModalUI();
 
       // Chế độ đồng bộ qua BroadcastChannel + Storage khi mở độc lập ngoài môi trường nhúng
       if (cloud.mode !== 'firebase' || !cloud.user) {
         setupLocalBroadcastCollab(roomId, isCreator);
-        showToast(`Đã mở phòng cộng tác: ${roomId}`);
+        showToast(`Đã kết nối phòng cộng tác: ${roomId}`);
         return;
       }
 
+      // Sử dụng đúng 2 collection chuẩn trong /artifacts/{appId}/public/data/
       const roomDocRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'mindmap_collab_rooms', roomId);
-      const membersColRef = cloud.collection(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `mindmap_room_${roomId}_members`);
+      const membersColRef = cloud.collection(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'mindmap_collab_members');
 
       try {
         const snap = await cloud.getDoc(roomDocRef);
-        if (!snap.exists() || isCreator) {
+        if (isCreator) {
           await pushCollabBoardNow(true);
+        } else if (snap.exists()) {
+          applyRemoteBoardSnapshot(snap.data(), true);
+          fitToScreen();
         } else {
-          applyRemoteBoardSnapshot(snap.data());
+          showToast(`Không tìm thấy phòng "${roomId}" hoặc phòng chưa được chia sẻ!`);
+          leaveCollabRoom(true);
+          return;
         }
       } catch (err) {
         console.warn('Room initial sync error:', err);
@@ -1793,36 +1806,48 @@
         const data = docSnap.data();
         if (!data || data.updatedBy === collabState.clientId) return;
         if ((data.version || 0) <= collabState.lastRemoteVersion) return;
-        applyRemoteBoardSnapshot(data);
+        applyRemoteBoardSnapshot(data, false);
       }, (err) => console.warn('Room listener error:', err));
 
       // Cập nhật trạng thái hiện diện thành viên trong phòng
+      const myMemberDocId = `${roomId}_${collabState.clientId}`;
       const updateMyPresence = async () => {
         if (!collabState.roomId || !cloud.user) return;
         try {
-          const myMemberRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `mindmap_room_${roomId}_members`, collabState.clientId);
+          const myMemberRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'mindmap_collab_members', myMemberDocId);
           await cloud.setDoc(myMemberRef, {
+            roomId: roomId,
             clientId: collabState.clientId,
             name: collabState.userName || 'Thành viên',
             lastSeen: Date.now()
           });
-        } catch (e) {}
+        } catch (e) {
+          console.warn('Presence update error:', e);
+        }
       };
       await updateMyPresence();
-      collabState.presenceTimer = setInterval(updateMyPresence, 15000);
+      collabState.presenceTimer = setInterval(updateMyPresence, 10000);
 
       collabState.unsubPresence = cloud.onSnapshot(membersColRef, (querySnap) => {
         const now = Date.now();
-        const activeMembers = [];
+        const memberMap = new Map();
+        memberMap.set(collabState.clientId, {
+          clientId: collabState.clientId,
+          name: collabState.userName || 'Bạn',
+          lastSeen: now
+        });
+
         querySnap.forEach(d => {
           const m = d.data();
-          if (m && (now - (m.lastSeen || 0)) < 45000) {
-            activeMembers.push(m);
+          if (m && m.roomId === roomId && (now - (m.lastSeen || 0)) < 60000) {
+            memberMap.set(m.clientId, m);
           }
         });
+
+        const activeMembers = Array.from(memberMap.values());
         const countEl = document.getElementById('collab-members-count');
         const listEl = document.getElementById('collab-members-list');
-        if (countEl) countEl.textContent = Math.max(1, activeMembers.length);
+        if (countEl) countEl.textContent = activeMembers.length;
         if (listEl) {
           listEl.innerHTML = activeMembers.map(m => `
             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${m.clientId === collabState.clientId ? 'bg-purple-100 text-purple-900 border border-purple-300' : 'bg-slate-100 text-slate-800 border border-slate-200'}">
@@ -1848,7 +1873,7 @@
 
       const renderLocalMembers = () => {
         const now = Date.now();
-        const list = Object.values(collabState.localMembers).filter(m => (now - m.lastSeen) < 45000);
+        const list = Object.values(collabState.localMembers).filter(m => (now - m.lastSeen) < 60000);
         const countEl = document.getElementById('collab-members-count');
         const listEl = document.getElementById('collab-members-list');
         if (countEl) countEl.textContent = Math.max(1, list.length);
@@ -1862,6 +1887,19 @@
         }
       };
 
+      // Lắng nghe đồng bộ qua sự kiện storage giữa các tab
+      collabState.storageListener = (ev) => {
+        if (ev.key === storageKey && ev.newValue) {
+          try {
+            const packet = JSON.parse(ev.newValue);
+            if (packet && packet.updatedBy !== collabState.clientId) {
+              applyRemoteBoardSnapshot(packet, false);
+            }
+          } catch (e) {}
+        }
+      };
+      window.addEventListener('storage', collabState.storageListener);
+
       if ('BroadcastChannel' in window) {
         const bc = new BroadcastChannel(`mindmap_collab_${roomId}`);
         collabState.localChannel = bc;
@@ -1869,7 +1907,10 @@
           const msg = ev.data;
           if (!msg || msg.senderId === collabState.clientId) return;
           if (msg.type === 'board_update' && msg.data) {
-            applyRemoteBoardSnapshot(msg.data);
+            applyRemoteBoardSnapshot(msg.data, false);
+          } else if (msg.type === 'request_sync') {
+            pushCollabBoardNow(true);
+            bc.postMessage({ type: 'pong', senderId: collabState.clientId, name: collabState.userName });
           } else if (msg.type === 'ping') {
             collabState.localMembers[msg.senderId] = {
               clientId: msg.senderId,
@@ -1891,6 +1932,9 @@
           }
         };
         bc.postMessage({ type: 'ping', senderId: collabState.clientId, name: collabState.userName });
+        if (!isCreator) {
+          bc.postMessage({ type: 'request_sync', senderId: collabState.clientId });
+        }
       }
 
       if (isCreator) {
@@ -1898,7 +1942,10 @@
       } else {
         try {
           const existing = localStorage.getItem(storageKey);
-          if (existing) applyRemoteBoardSnapshot(JSON.parse(existing));
+          if (existing) {
+            applyRemoteBoardSnapshot(JSON.parse(existing), true);
+            fitToScreen();
+          }
         } catch (e) {}
       }
 
@@ -1909,12 +1956,12 @@
           collabState.localChannel.postMessage({ type: 'ping', senderId: collabState.clientId, name: collabState.userName });
         }
         renderLocalMembers();
-      }, 10000);
+      }, 8000);
     }
 
     window.connectToCollabRoom = connectToCollabRoom;
 
-    function applyRemoteBoardSnapshot(data) {
+    function applyRemoteBoardSnapshot(data, isInitialLoad = false) {
       if (!data || !data.payloadJson) return;
       try {
         const remoteState = JSON.parse(data.payloadJson);
@@ -1930,17 +1977,18 @@
         state.drawings = Array.isArray(remoteState.drawings) ? remoteState.drawings : [];
 
         const titleEl = document.getElementById('lesson-title');
-        if (titleEl && document.activeElement !== titleEl) {
+        if (titleEl && (isInitialLoad || document.activeElement !== titleEl)) {
           titleEl.value = state.title;
         }
+        document.getElementById('btn-clear-bg-image')?.classList.toggle('hidden', !state.customBgImage);
         changeGridStyle(state.gridStyle, false);
 
-        // Giữ nguyên khung đang gõ chữ nếu người dùng hiện tại đang nhập liệu
-        if (editingNodeId && state.nodes.some(n => n.id === editingNodeId)) {
+        if (!isInitialLoad && editingNodeId && state.nodes.some(n => n.id === editingNodeId)) {
           renderConnectors();
           renderDrawings();
         } else {
           editingNodeId = null;
+          selectedItem = null;
           renderAll();
           updateInspector();
         }
@@ -2006,9 +2054,14 @@
       const cloud = window.__collabCloud;
       if (collabState.roomId && cloud && cloud.ready && cloud.mode === 'firebase' && cloud.user) {
         try {
-          const myMemberRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `mindmap_room_${collabState.roomId}_members`, collabState.clientId);
+          const myMemberDocId = `${collabState.roomId}_${collabState.clientId}`;
+          const myMemberRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'mindmap_collab_members', myMemberDocId);
           cloud.deleteDoc(myMemberRef).catch(() => {});
         } catch (e) {}
+      }
+      if (collabState.storageListener) {
+        window.removeEventListener('storage', collabState.storageListener);
+        collabState.storageListener = null;
       }
       if (collabState.localChannel) {
         try {
@@ -4192,8 +4245,47 @@
     }
 
     function exportPNG() {
-      showToast(currentLang === 'en' ? 'Capturing board screenshot...' : 'Đang chụp ảnh màn hình bảng...');
+      renderBoardToCanvas((canvas, width, height) => {
+        const link = document.createElement('a');
+        link.download = `${(state.title || 'chup-man-hinh-bang').replace(/[^a-zA-Z0-9\u00C0-\u1EF9-_ ]/g, '_')}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast(currentLang === 'en' ? 'Board screenshot exported!' : 'Đã xuất ảnh chụp màn hình bảng!');
+      });
+    }
 
+    function exportPDF() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast(currentLang === 'en' ? 'PDF library is loading, please try again.' : 'Thư viện PDF đang tải, vui lòng thử lại sau giây lát.');
+        return;
+      }
+      showToast(currentLang === 'en' ? 'Generating PDF file...' : 'Đang tạo file PDF chất lượng cao...');
+
+      renderBoardToCanvas((canvas, width, height) => {
+        try {
+          const { jsPDF } = window.jspdf;
+          const orientation = width >= height ? 'landscape' : 'portrait';
+          const pdf = new jsPDF({
+            orientation,
+            unit: 'px',
+            format: [width, height],
+            hotfixes: ['px_scaling']
+          });
+
+          const imgData = canvas.toDataURL('image/png');
+          pdf.addImage(imgData, 'PNG', 0, 0, width, height, undefined, 'FAST');
+
+          const fileName = `${(state.title || 'so-do-tu-duy').replace(/[^a-zA-Z0-9\u00C0-\u1EF9-_ ]/g, '_')}.pdf`;
+          pdf.save(fileName);
+          showToast(currentLang === 'en' ? 'PDF exported successfully!' : 'Đã xuất file PDF thành công!');
+        } catch (err) {
+          console.error('Export PDF error:', err);
+          showToast(currentLang === 'en' ? 'Error creating PDF file.' : 'Có lỗi khi xuất file PDF.');
+        }
+      });
+    }
+
+    function renderBoardToCanvas(onReady) {
       const vp = document.getElementById('viewport');
       const rect = vp.getBoundingClientRect();
       const width = Math.max(320, Math.round(rect.width));
@@ -4206,7 +4298,7 @@
       const ctx = canvas.getContext('2d');
       ctx.scale(scale, scale);
 
-      const finalizeAndDownload = () => {
+      const finalizeAndCallback = () => {
         ctx.save();
         // Áp dụng đúng phép biến đổi Pan & Zoom hiện tại của màn hình bảng
         ctx.translate(view.x, view.y);
@@ -4432,12 +4524,7 @@
         });
 
         ctx.restore();
-
-        const link = document.createElement('a');
-        link.download = `${(state.title || 'chup-man-hinh-bang').replace(/[^a-zA-Z0-9\u00C0-\u1EF9-_ ]/g, '_')}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        showToast(currentLang === 'en' ? 'Board screenshot exported!' : 'Đã xuất ảnh chụp màn hình bảng!');
+        onReady(canvas, width, height);
       };
 
       // Vẽ lớp nền của màn hình bảng hiện tại (màu nền, chấm bi, ô ly, dòng kẻ hoặc ảnh nền tùy chọn)
@@ -4499,16 +4586,16 @@
             drawY = (height - drawH) / 2;
           }
           ctx.drawImage(bgImg, drawX, drawY, drawW, drawH);
-          finalizeAndDownload();
+          finalizeAndCallback();
         };
         bgImg.onerror = () => {
           drawGridPattern();
-          finalizeAndDownload();
+          finalizeAndCallback();
         };
         bgImg.src = state.customBgImage;
       } else {
         drawGridPattern();
-        finalizeAndDownload();
+        finalizeAndCallback();
       }
     }
 
