@@ -1294,6 +1294,7 @@
 
     window.__collabCloud = {
       ready: false,
+      mode: 'pending', // 'firebase' | 'local-channel'
       db: null,
       auth: null,
       user: null,
@@ -1301,10 +1302,25 @@
       doc, getDoc, setDoc, onSnapshot, collection, deleteDoc
     };
 
+    window.__initCloudCollabPromise = null;
+
     async function initCloudCollab() {
       try {
-        if (typeof __firebase_config === 'undefined') return;
-        const firebaseConfig = JSON.parse(__firebase_config);
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          window.__collabCloud.mode = 'local-channel';
+          window.__collabCloud.ready = true;
+          return true;
+        }
+        const firebaseConfig = typeof __firebase_config === 'string'
+          ? JSON.parse(__firebase_config)
+          : __firebase_config;
+
+        if (!firebaseConfig || !firebaseConfig.apiKey) {
+          window.__collabCloud.mode = 'local-channel';
+          window.__collabCloud.ready = true;
+          return true;
+        }
+
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
@@ -1318,18 +1334,24 @@
         window.__collabCloud.db = db;
         window.__collabCloud.auth = auth;
         window.__collabCloud.user = auth.currentUser;
-        window.__collabCloud.ready = !!auth.currentUser;
+        window.__collabCloud.mode = auth.currentUser ? 'firebase' : 'local-channel';
+        window.__collabCloud.ready = true;
 
         // Tự động kết nối lại nếu trước đó đang ở trong phòng
         const savedRoom = sessionStorage.getItem('mindmap_collab_room_id');
         if (savedRoom && window.connectToCollabRoom) {
           window.connectToCollabRoom(savedRoom, false);
         }
+        return true;
       } catch (err) {
-        console.warn('Cloud collab init skipped:', err);
+        console.warn('Cloud collab fallback to local channel:', err);
+        window.__collabCloud.mode = 'local-channel';
+        window.__collabCloud.ready = true;
+        return true;
       }
     }
-    initCloudCollab();
+
+    window.__initCloudCollabPromise = initCloudCollab();
   </script>
 
   <script>
@@ -1657,6 +1679,8 @@
       userName: localStorage.getItem('mindmap_collab_username') || '',
       unsubRoom: null,
       unsubPresence: null,
+      localChannel: null,
+      localMembers: {},
       presenceTimer: null,
       pushTimer: null,
       lastRemoteVersion: 0,
@@ -1728,9 +1752,12 @@
     }
 
     async function connectToCollabRoom(roomId, isCreator = false) {
+      if (window.__initCloudCollabPromise) {
+        await window.__initCloudCollabPromise;
+      }
       const cloud = window.__collabCloud;
-      if (!cloud || !cloud.ready || !cloud.user) {
-        showToast('Đang kết nối máy chủ cộng tác, vui lòng thử lại sau 2 giây...');
+      if (!cloud || !cloud.ready) {
+        showToast('Không thể khởi tạo kết nối phòng, vui lòng thử lại.');
         return;
       }
 
@@ -1738,6 +1765,13 @@
       collabState.roomId = roomId;
       sessionStorage.setItem('mindmap_collab_room_id', roomId);
       updateCollabModalUI();
+
+      // Chế độ đồng bộ qua BroadcastChannel + Storage khi mở độc lập ngoài môi trường nhúng
+      if (cloud.mode !== 'firebase' || !cloud.user) {
+        setupLocalBroadcastCollab(roomId, isCreator);
+        showToast(`Đã mở phòng cộng tác: ${roomId}`);
+        return;
+      }
 
       const roomDocRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'mindmap_collab_rooms', roomId);
       const membersColRef = cloud.collection(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `mindmap_room_${roomId}_members`);
@@ -1802,6 +1836,82 @@
       showToast(`Đã kết nối vào phòng cộng tác: ${roomId}`);
     }
 
+    function setupLocalBroadcastCollab(roomId, isCreator) {
+      const storageKey = `mindmap_local_room_${roomId}`;
+      collabState.localMembers = {
+        [collabState.clientId]: {
+          clientId: collabState.clientId,
+          name: collabState.userName || 'Bạn',
+          lastSeen: Date.now()
+        }
+      };
+
+      const renderLocalMembers = () => {
+        const now = Date.now();
+        const list = Object.values(collabState.localMembers).filter(m => (now - m.lastSeen) < 45000);
+        const countEl = document.getElementById('collab-members-count');
+        const listEl = document.getElementById('collab-members-list');
+        if (countEl) countEl.textContent = Math.max(1, list.length);
+        if (listEl) {
+          listEl.innerHTML = list.map(m => `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${m.clientId === collabState.clientId ? 'bg-purple-100 text-purple-900 border border-purple-300' : 'bg-slate-100 text-slate-800 border border-slate-200'}">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              ${escapeHtml(m.name)}${m.clientId === collabState.clientId ? ' (Bạn)' : ''}
+            </span>
+          `).join('');
+        }
+      };
+
+      if ('BroadcastChannel' in window) {
+        const bc = new BroadcastChannel(`mindmap_collab_${roomId}`);
+        collabState.localChannel = bc;
+        bc.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg || msg.senderId === collabState.clientId) return;
+          if (msg.type === 'board_update' && msg.data) {
+            applyRemoteBoardSnapshot(msg.data);
+          } else if (msg.type === 'ping') {
+            collabState.localMembers[msg.senderId] = {
+              clientId: msg.senderId,
+              name: msg.name || 'Thành viên',
+              lastSeen: Date.now()
+            };
+            renderLocalMembers();
+            bc.postMessage({ type: 'pong', senderId: collabState.clientId, name: collabState.userName });
+          } else if (msg.type === 'pong') {
+            collabState.localMembers[msg.senderId] = {
+              clientId: msg.senderId,
+              name: msg.name || 'Thành viên',
+              lastSeen: Date.now()
+            };
+            renderLocalMembers();
+          } else if (msg.type === 'leave') {
+            delete collabState.localMembers[msg.senderId];
+            renderLocalMembers();
+          }
+        };
+        bc.postMessage({ type: 'ping', senderId: collabState.clientId, name: collabState.userName });
+      }
+
+      if (isCreator) {
+        pushCollabBoardNow(true);
+      } else {
+        try {
+          const existing = localStorage.getItem(storageKey);
+          if (existing) applyRemoteBoardSnapshot(JSON.parse(existing));
+        } catch (e) {}
+      }
+
+      renderLocalMembers();
+      collabState.presenceTimer = setInterval(() => {
+        collabState.localMembers[collabState.clientId].lastSeen = Date.now();
+        if (collabState.localChannel) {
+          collabState.localChannel.postMessage({ type: 'ping', senderId: collabState.clientId, name: collabState.userName });
+        }
+        renderLocalMembers();
+      }, 10000);
+    }
+
     window.connectToCollabRoom = connectToCollabRoom;
 
     function applyRemoteBoardSnapshot(data) {
@@ -1853,28 +1963,40 @@
 
     async function pushCollabBoardNow(forceImmediate = false) {
       const cloud = window.__collabCloud;
-      if (!collabState.roomId || !cloud || !cloud.ready || !cloud.user) return;
+      if (!collabState.roomId || !cloud || !cloud.ready) return;
       if (collabState.isApplyingRemote && !forceImmediate) return;
+
+      const ver = Date.now();
+      collabState.lastRemoteVersion = ver;
+      const packet = {
+        roomId: collabState.roomId,
+        version: ver,
+        updatedBy: collabState.clientId,
+        updatedByName: collabState.userName || 'Thành viên',
+        payloadJson: JSON.stringify({
+          title: state.title,
+          gridStyle: state.gridStyle,
+          customBgImage: state.customBgImage,
+          branchAnimation: state.branchAnimation,
+          nodes: state.nodes,
+          connectors: state.connectors,
+          drawings: state.drawings
+        })
+      };
+
+      if (cloud.mode !== 'firebase' || !cloud.user) {
+        try {
+          localStorage.setItem(`mindmap_local_room_${collabState.roomId}`, JSON.stringify(packet));
+          if (collabState.localChannel) {
+            collabState.localChannel.postMessage({ type: 'board_update', senderId: collabState.clientId, data: packet });
+          }
+        } catch (e) {}
+        return;
+      }
 
       try {
         const roomDocRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'mindmap_collab_rooms', collabState.roomId);
-        const ver = Date.now();
-        collabState.lastRemoteVersion = ver;
-        await cloud.setDoc(roomDocRef, {
-          roomId: collabState.roomId,
-          version: ver,
-          updatedBy: collabState.clientId,
-          updatedByName: collabState.userName || 'Thành viên',
-          payloadJson: JSON.stringify({
-            title: state.title,
-            gridStyle: state.gridStyle,
-            customBgImage: state.customBgImage,
-            branchAnimation: state.branchAnimation,
-            nodes: state.nodes,
-            connectors: state.connectors,
-            drawings: state.drawings
-          })
-        });
+        await cloud.setDoc(roomDocRef, packet);
       } catch (err) {
         console.warn('Push collab board error:', err);
       }
@@ -1882,11 +2004,18 @@
 
     function leaveCollabRoom(silent = false) {
       const cloud = window.__collabCloud;
-      if (collabState.roomId && cloud && cloud.ready && cloud.user) {
+      if (collabState.roomId && cloud && cloud.ready && cloud.mode === 'firebase' && cloud.user) {
         try {
           const myMemberRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `mindmap_room_${collabState.roomId}_members`, collabState.clientId);
           cloud.deleteDoc(myMemberRef).catch(() => {});
         } catch (e) {}
+      }
+      if (collabState.localChannel) {
+        try {
+          collabState.localChannel.postMessage({ type: 'leave', senderId: collabState.clientId });
+          collabState.localChannel.close();
+        } catch (e) {}
+        collabState.localChannel = null;
       }
       if (collabState.unsubRoom) { collabState.unsubRoom(); collabState.unsubRoom = null; }
       if (collabState.unsubPresence) { collabState.unsubPresence(); collabState.unsubPresence = null; }
